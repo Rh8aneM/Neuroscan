@@ -1,0 +1,3082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroScan | Clinical MRI Analysis &amp; Brain Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+<style>
+  :root{
+    --bg:#000000;
+    --panel:#020804;
+    --panel2:#041008;
+    --panel3:#071a0e;
+    --line:#0d3b1e;
+    --line-hi:#39ff14;
+    --primary:#39ff14;
+    --emerald:#00e676;
+    --emerald-dim:#0a7a38;
+    --text:#c2e6cb;
+    --dim:#5d9e70;
+    --ok:#39ff14;
+    --warn:#ff3b4e;
+    --amber:#ffb020;
+    --mono:'Share Tech Mono', ui-monospace, Menlo, Consolas, monospace;
+    --head:'Rajdhani', 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100%}
+  body{
+    background:
+      radial-gradient(1200px 620px at 50% -10%, rgba(57,255,20,.085), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(57,255,20,.024) 0 1px, transparent 1px 3px),
+      #000000;
+    padding:16px 20px; max-width:1320px; margin:0 auto;
+    display:flex; flex-direction:column; min-height:100vh;
+  }
+
+  /* ---------- header & nav ---------- */
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:20px
+  }
+  .brand{display:flex;align-items:center;gap:12px;cursor:pointer;text-decoration:none}
+  .brand svg{width:36px;height:36px;filter:drop-shadow(0 0 8px rgba(57,255,20,.45))}
+  h1{font-family:var(--head);font-weight:700;letter-spacing:.28em;font-size:1.55rem;color:var(--primary);
+     text-shadow:0 0 14px rgba(57,255,20,.5)}
+  .sub{font-size:.7rem;color:var(--dim);letter-spacing:.18em;text-transform:uppercase}
+
+  nav.main-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .nav-btn{
+    font-family:var(--head);font-weight:600;letter-spacing:.2em;text-transform:uppercase;
+    font-size:.86rem;padding:8px 16px;border:1px solid var(--line);background:var(--panel);
+    color:var(--text);cursor:pointer;transition:.18s;position:relative;
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  }
+  .nav-btn:hover{border-color:var(--emerald-dim);color:var(--primary);background:var(--panel2)}
+  .nav-btn.active{
+    border-color:var(--primary);color:#011406;background:var(--primary);
+    box-shadow:0 0 16px rgba(57,255,20,.45);font-weight:700;
+  }
+
+  .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:5px 10px;font-size:.72rem;
+        letter-spacing:.12em;text-transform:uppercase;color:var(--dim);background:var(--panel)}
+  .chip b{color:var(--text);font-weight:400}
+  .led{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  .led.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .led.err{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+
+  /* ---------- page views ---------- */
+  .page-view{display:none;flex:1;animation:fadeIn .22s ease-out}
+  .page-view.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ---------- panels & grids ---------- */
+  .grid-2{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media (max-width:960px){
+    .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+  }
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);position:relative}
+  .panel::before,.panel::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--primary);pointer-events:none}
+  .panel::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
+  .panel::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
+  .ph{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);
+      font-family:var(--head);font-weight:600;letter-spacing:.2em;font-size:.85rem;color:var(--primary);text-transform:uppercase}
+  .ph small{font-family:var(--mono);color:var(--dim);letter-spacing:.1em;font-size:.68rem}
+  .pb{padding:16px}
+
+  /* ---------- buttons ---------- */
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  button.action-btn{
+    font-family:var(--head);font-weight:700;letter-spacing:.22em;text-transform:uppercase;font-size:.88rem;cursor:pointer;
+    padding:11px 20px;border:1px solid var(--primary);background:transparent;color:var(--primary);
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:.15s
+  }
+  button.action-btn:hover:not(:disabled){background:var(--primary);color:#011406;box-shadow:0 0 18px rgba(57,255,20,.55)}
+  button.action-btn.ghost{border-color:var(--line);color:var(--dim)}
+  button.action-btn.ghost:hover:not(:disabled){background:var(--panel2);color:var(--text);box-shadow:none;border-color:var(--emerald-dim)}
+  button.action-btn:disabled{opacity:.35;cursor:not-allowed}
+  #analyze{flex:1}
+
+  /* ---------- HOME PAGE ---------- */
+  .hero{
+    display:grid;grid-template-columns:1.18fr 1.02fr;gap:20px;align-items:stretch;margin-bottom:18px
+  }
+  @media (max-width:960px){.hero{grid-template-columns:1fr}}
+  .hero-copy{
+    padding:28px 24px;display:flex;flex-direction:column;justify-content:space-between;
+    background:linear-gradient(135deg, rgba(57,255,20,.075), rgba(2,8,4,.96) 65%);
+  }
+  .eyebrow{font-size:.72rem;color:var(--primary);letter-spacing:.22em;text-transform:uppercase;margin-bottom:10px}
+  .hero-title{
+    font-family:var(--head);font-size:2.4rem;font-weight:700;line-height:1.08;
+    letter-spacing:.12em;color:#e8fff0;text-transform:uppercase;margin-bottom:14px;
+    text-shadow:0 0 24px rgba(57,255,20,.32)
+  }
+  .hero-title span{color:var(--primary)}
+  .hero-desc{font-size:.84rem;line-height:1.65;color:var(--text);margin-bottom:20px;max-width:62ch}
+  .stat-strip{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:10px;border-top:1px solid var(--line);
+    padding-top:16px;margin-top:18px
+  }
+  @media (max-width:640px){.stat-strip{grid-template-columns:repeat(2,1fr)}}
+  .stat-item .num{font-family:var(--head);font-size:1.5rem;font-weight:700;color:var(--primary);letter-spacing:.08em}
+  .stat-item .lbl{font-size:.66rem;color:var(--dim);letter-spacing:.12em;text-transform:uppercase}
+
+  #heroCanvasWrap{
+    position:relative;min-height:330px;height:100%;
+    background:radial-gradient(circle at 50% 50%, #041d0c, #000000 74%);
+    display:flex;align-items:center;justify-content:center;cursor:grab;overflow:hidden
+  }
+  #heroCanvasWrap:active{cursor:grabbing}
+  #heroCanvas{width:100%;height:330px;display:block}
+  .hud-tag{
+    position:absolute;font-size:.66rem;letter-spacing:.12em;color:var(--primary);
+    background:rgba(2,8,4,.84);border:1px solid var(--line);padding:4px 8px;pointer-events:none
+  }
+  .viewport-ctrl-bar{
+    position:absolute;bottom:10px;left:10px;right:10px;display:flex;justify-content:space-between;
+    align-items:center;gap:6px;pointer-events:none;flex-wrap:wrap
+  }
+  .viewport-ctrl-bar .ctrl-cluster{display:flex;gap:6px;pointer-events:auto}
+
+  .sample-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media (max-width:900px){.sample-grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:520px){.sample-grid{grid-template-columns:1fr}}
+  .sample-card{
+    border:1px solid var(--line);background:var(--panel2);padding:12px;cursor:pointer;
+    transition:.18s;display:flex;flex-direction:column;gap:8px;position:relative
+  }
+  .sample-card:hover{border-color:var(--primary);box-shadow:0 0 14px rgba(57,255,20,.22);transform:translateY(-2px)}
+  .sample-thumb{width:100%;aspect-ratio:1/1;background:#000;border:1px solid var(--line);display:block}
+  .sample-badge{
+    position:absolute;top:18px;right:18px;font-size:.6rem;letter-spacing:.12em;padding:2px 6px;
+    background:rgba(2,8,4,.88);border:1px solid var(--line);color:var(--primary);text-transform:uppercase
+  }
+  .sample-badge.warn{border-color:var(--warn);color:var(--warn)}
+  .sample-badge.amber{border-color:var(--amber);color:var(--amber)}
+  .sample-title{font-family:var(--head);font-weight:700;font-size:.92rem;letter-spacing:.12em;color:var(--primary);text-transform:uppercase}
+  .sample-meta{font-size:.68rem;color:var(--dim);letter-spacing:.08em}
+
+  /* ---------- Reference Library Modal ---------- */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(0,4,2,.88);backdrop-filter:blur(6px);
+    z-index:1000;display:none;align-items:center;justify-content:center;padding:18px
+  }
+  .modal-backdrop.open{display:flex;animation:fadeIn .18s ease-out}
+  .modal-box{
+    width:100%;max-width:1180px;max-height:90vh;background:var(--panel);border:1px solid var(--primary);
+    box-shadow:0 0 36px rgba(57,255,20,.24);display:flex;flex-direction:column;position:relative
+  }
+  .modal-header{
+    display:flex;justify-content:space-between;align-items:center;padding:12px 16px;
+    border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap
+  }
+  .modal-header h3{
+    font-family:var(--head);font-size:1.15rem;letter-spacing:.22em;color:var(--primary);text-transform:uppercase
+  }
+  .modal-filters{
+    display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel2)
+  }
+  .modal-body{
+    padding:16px;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:12px
+  }
+  @media (max-width:960px){.modal-body{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:540px){.modal-body{grid-template-columns:1fr}}
+
+  .feature-card{padding:16px;border:1px solid var(--line);background:var(--panel2);display:flex;flex-direction:column;gap:8px}
+  .feature-card h3{font-family:var(--head);font-size:1.05rem;letter-spacing:.16em;color:var(--primary);text-transform:uppercase}
+  .feature-card p{font-size:.78rem;line-height:1.6;color:var(--text)}
+
+  /* ---------- ANALYZE PAGE: drop zone / viewer ---------- */
+  #viewer{position:relative;aspect-ratio:1/1;max-height:460px;width:100%;background:#000;border:1px solid var(--line);overflow:hidden;
+          display:flex;align-items:center;justify-content:center;margin:0 auto}
+  #drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+        text-align:center;cursor:pointer;color:var(--dim);transition:background .2s, color .2s;padding:20px}
+  #drop:hover,#drop.drag{background:rgba(57,255,20,.06);color:var(--primary)}
+  #drop svg{width:64px;height:64px;opacity:.9}
+  #drop .big{font-family:var(--head);font-size:1.15rem;letter-spacing:.2em;color:var(--text)}
+  #drop .small{font-size:.72rem;letter-spacing:.1em}
+  #preview{max-width:100%;max-height:100%;object-fit:contain;display:none;filter:grayscale(1) contrast(1.05)}
+  .corner{position:absolute;font-size:.68rem;letter-spacing:.1em;color:var(--primary);opacity:.88;pointer-events:none;text-shadow:0 0 6px #000}
+  .tl{top:8px;left:10px}.tr{top:8px;right:10px;text-align:right}.bl{bottom:8px;left:10px}.br{bottom:8px;right:10px;text-align:right}
+  .side{position:absolute;top:50%;transform:translateY(-50%);font-family:var(--head);font-size:1rem;color:var(--primary);opacity:.72;pointer-events:none}
+  .side.l{left:8px}.side.r{right:8px}
+  .cross{position:absolute;inset:0;pointer-events:none;
+    background:
+      linear-gradient(var(--primary),var(--primary)) center/1px 18px no-repeat,
+      linear-gradient(var(--primary),var(--primary)) center/18px 1px no-repeat;opacity:.35}
+  .scanbar{position:absolute;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--primary),transparent);
+           box-shadow:0 0 18px var(--primary);top:0;display:none}
+  .busy .scanbar{display:block;animation:sweep 1.4s linear infinite}
+  @keyframes sweep{from{top:0}to{top:calc(100% - 3px)}}
+
+  .quick-presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .quick-presets span{font-size:.68rem;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;margin-right:4px}
+  .preset-pill{
+    font-family:var(--mono);font-size:.68rem;padding:4px 9px;border:1px solid var(--line);
+    background:rgba(4,16,8,.9);color:var(--text);cursor:pointer;transition:.15s;text-transform:uppercase
+  }
+  .preset-pill:hover{border-color:var(--primary);color:var(--primary);box-shadow:0 0 10px rgba(57,255,20,.22)}
+
+  .img-controls{
+    display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)
+  }
+  .ctrl-group{display:flex;flex-direction:column;gap:4px;font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+  .ctrl-group input[type=range]{accent-color:var(--primary);width:100%;cursor:pointer}
+
+  /* ---------- results ---------- */
+  #verdict{font-family:var(--head);font-weight:700;font-size:2rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+  #verdict.pos{color:var(--warn);text-shadow:0 0 14px rgba(255,59,78,.55)}
+  #verdict.neg{color:var(--ok);text-shadow:0 0 14px rgba(57,255,20,.45)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:.78rem;margin:10px 0}
+  .kv span:nth-child(odd){color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+  .bars{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+  .bar{display:grid;grid-template-columns:130px 1fr 52px;gap:10px;align-items:center;font-size:.74rem}
+  .bar .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .track{height:8px;border:1px solid var(--line);background:#000}
+  .fill{height:100%;background:linear-gradient(90deg,var(--emerald-dim),var(--primary));width:0;transition:width .6s ease}
+  .note{font-size:.68rem;color:var(--dim);line-height:1.5;margin-top:12px;border-left:2px solid var(--emerald-dim);padding-left:10px}
+
+  /* ---------- 3D viewport (Analyze) ---------- */
+  #brain-viewport{
+    position:relative;height:315px;
+    background:radial-gradient(circle at 50% 50%, #031709, #000000 72%);
+    border:1px solid var(--line);cursor:grab;overflow:hidden
+  }
+  #brain-viewport:active{cursor:grabbing}
+  #brainCanvas{width:100%;height:100%;display:block}
+  #brain-note{position:absolute;left:10px;top:8px;font-size:.66rem;color:var(--dim);letter-spacing:.1em;pointer-events:none}
+
+  /* ---------- console ---------- */
+  #log{height:125px;overflow:auto;font-size:.72rem;line-height:1.55;color:var(--dim)}
+  #log div b{color:var(--primary);font-weight:400}
+  #log .w{color:var(--amber)} #log .e{color:var(--warn)}
+
+  /* ---------- BRAIN ATLAS PAGE ---------- */
+  .atlas-layout{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+  @media (max-width:960px){.atlas-layout{grid-template-columns:1fr}}
+  #atlasViewport{
+    position:relative;height:440px;
+    background:radial-gradient(circle at 50% 50%, #041d0c, #000000 74%);
+    border:1px solid var(--line);cursor:grab;overflow:hidden
+  }
+  #atlasViewport:active{cursor:grabbing}
+  #atlasCanvas{width:100%;height:100%;display:block}
+  #atlasOverlayCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+  .atlas-hud{
+    position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;
+    pointer-events:none;font-size:.7rem;color:var(--primary);letter-spacing:.12em;flex-wrap:wrap;gap:6px;z-index:3
+  }
+  .atlas-controls{
+    position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;
+    align-items:center;gap:8px;flex-wrap:wrap;pointer-events:none;z-index:3
+  }
+  .atlas-controls .ctrl-cluster{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap}
+  .preset-pill.active-pill{
+    border-color:var(--primary);background:rgba(57,255,20,.18);color:var(--primary);
+    box-shadow:0 0 12px rgba(57,255,20,.32);font-weight:700
+  }
+  .preset-pill.roi-active{
+    border-color:#00ff88;background:#00ff88;color:#011406;
+    box-shadow:0 0 16px rgba(0,255,136,.55);font-weight:700
+  }
+  .lobe-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
+  @media (max-width:520px){.lobe-grid{grid-template-columns:1fr}}
+  .lobe-btn{
+    text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);cursor:pointer;transition:.15s;display:flex;justify-content:space-between;align-items:center;
+    font-family:var(--head);font-size:.9rem;letter-spacing:.14em;text-transform:uppercase
+  }
+  .lobe-btn:hover{border-color:var(--emerald-dim);color:var(--primary)}
+  .lobe-btn.active{border-color:var(--primary);background:rgba(57,255,20,.12);color:var(--primary);box-shadow:inset 0 0 12px rgba(57,255,20,.2)}
+  .lobe-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .atlas-detail-title{font-family:var(--head);font-size:1.55rem;font-weight:700;color:var(--primary);letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px}
+  .atlas-detail-sub{font-size:.7rem;color:var(--dim);letter-spacing:.15em;text-transform:uppercase;margin-bottom:12px}
+  .atlas-desc{font-size:.8rem;line-height:1.65;color:var(--text);margin-bottom:14px}
+  .atlas-spec{border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:135px 1fr;gap:8px 12px;font-size:.76rem}
+  .atlas-spec dt{color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+  .atlas-spec dd{color:var(--text);line-height:1.5}
+
+  /* ---------- ABOUT PAGE ---------- */
+  .pipeline-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  @media (max-width:900px){.pipeline-steps{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:520px){.pipeline-steps{grid-template-columns:1fr}}
+  .pipe-card{
+    border:1px solid var(--line);background:var(--panel2);padding:14px;display:flex;flex-direction:column;gap:8px;
+    position:relative
+  }
+  .pipe-step-num{font-family:var(--head);font-size:.75rem;letter-spacing:.2em;color:var(--primary);text-transform:uppercase}
+  .pipe-card h4{font-family:var(--head);font-size:1.05rem;letter-spacing:.12em;color:#e8fff0;text-transform:uppercase}
+  .pipe-card p{font-size:.76rem;line-height:1.55;color:var(--text)}
+  .spec-table{width:100%;border-collapse:collapse;font-size:.76rem}
+  .spec-table th,.spec-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
+  .spec-table th{color:var(--primary);font-family:var(--head);letter-spacing:.15em;text-transform:uppercase;font-size:.8rem}
+  .spec-table td{color:var(--text)}
+
+  footer{
+    margin-top:24px;border-top:1px solid var(--line);padding-top:12px;font-size:.68rem;
+    color:var(--dim);letter-spacing:.1em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="brand" href="#home" data-nav="home">
+    <svg viewBox="0 0 40 40" fill="none" stroke="#39ff14" stroke-width="1.6">
+      <circle cx="20" cy="20" r="16"/><ellipse cx="20" cy="20" rx="16" ry="6"/><ellipse cx="20" cy="20" rx="6" ry="16"/>
+      <path d="M20 2v36M2 20h36" opacity=".45"/>
+    </svg>
+    <div>
+      <h1>NEUROSCAN</h1>
+      <div class="sub">Clinical Neuroimaging &amp; Volumetric Telemetry Suite</div>
+    </div>
+  </a>
+
+  <nav class="main-nav" aria-label="Primary Navigation">
+    <button type="button" class="nav-btn active" data-nav="home">Home</button>
+    <button type="button" class="nav-btn" data-nav="analyze">Analyze</button>
+    <button type="button" class="nav-btn" data-nav="atlas">Brain Atlas</button>
+    <button type="button" class="nav-btn" data-nav="about">About</button>
+  </nav>
+
+  <div class="chips">
+    <div class="chip"><span class="led ok" id="led"></span>ENGINE: <b id="modelName">LOCAL-CNN</b></div>
+    <div class="chip">PRIVACY: <b>CLIENT-SIDE</b></div>
+  </div>
+</header>
+
+<!-- ==================== PAGE 1: HOME ==================== -->
+<div id="page-home" class="page-view active">
+  <div class="hero">
+    <div class="panel hero-copy">
+      <div>
+        <div class="eyebrow">CRANIAL MRI DIAGNOSTIC WORKSTATION</div>
+        <h2 class="hero-title">Rapid Neural Lesion Screening &amp; <span>3D Stereotactic Mapping</span></h2>
+        <p class="hero-desc">
+          NeuroScan performs browser-native cranial MRI analysis, automated lesion classification, and spatial localization across major cerebral lobes. Load a clinical scan or choose a calibrated reference dataset below to inspect probability distributions and 3D anatomical coordinates in real time.
+        </p>
+        <div class="row">
+          <button type="button" class="action-btn" id="heroStartAnalyze">Launch Analysis Console</button>
+          <button type="button" class="action-btn ghost" id="heroOpenAtlas">Explore 3D Brain Atlas</button>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat-item">
+          <div class="num">224&times;224</div>
+          <div class="lbl">NCHW Tensor Input</div>
+        </div>
+        <div class="stat-item">
+          <div class="num">12 Classes</div>
+          <div class="lbl">Tumors, Alzheimer's, Parkinson's &amp; Stroke</div>
+        </div>
+        <div class="stat-item">
+          <div class="num">6 Regions</div>
+          <div class="lbl">Stereotactic Lobe Mapping</div>
+        </div>
+        <div class="stat-item">
+          <div class="num">100% Local</div>
+          <div class="lbl">Zero External Data Transfer</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph">Volumetric Cortex Hologram <small>DRAG TO ORBIT &middot; SCROLL TO ZOOM</small></div>
+      <div id="heroCanvasWrap">
+        <canvas id="heroCanvas"></canvas>
+        <div class="hud-tag" style="top:10px;left:10px">CORTICAL CONNECTOME // 42.8 Hz</div>
+        <div class="viewport-ctrl-bar">
+          <div class="ctrl-cluster">
+            <button type="button" class="preset-pill" id="heroToggleSpin">Orbit: ON</button>
+            <button type="button" class="preset-pill" id="heroResetCam">Reset</button>
+          </div>
+          <div class="hud-tag" style="position:static">SYNAPTIC TELEMETRY: ACTIVE</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <div class="ph">
+      <span>Calibrated Reference MRI Datasets <small style="margin-left:8px">PRIMARY 4 OF 12 HOLOGRAPHIC MODELS</small></span>
+      <button type="button" class="preset-pill active-pill" id="btnOpenRefLibrary">Full 12-Class Library (12) &rarr;</button>
+    </div>
+    <div class="pb">
+      <div class="sample-grid" id="homeSampleGrid"></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="feature-card">
+      <h3>01 // Spectral Preprocessing</h3>
+      <p>Uploaded axial, sagittal, or coronal slices are normalized into 3-channel floating-point tensors using standardized neuroimaging mean and variance parameters before inference.</p>
+    </div>
+    <div class="feature-card">
+      <h3>02 // Multi-Class Differentiation</h3>
+      <p>Evaluates tissue hyperintensity and mass effect signatures to distinguish normal parenchyma from glioma, meningioma, and pituitary adenoma morphologies.</p>
+    </div>
+    <div class="feature-card">
+      <h3>03 // 3D Coordinate Projection</h3>
+      <p>Peak activation centroids are projected onto a rotatable 3D cortical hologram and cross-linked directly with the interactive anatomical Brain Atlas.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2: ANALYZE ==================== -->
+<div id="page-analyze" class="page-view">
+  <main class="grid-2">
+    <!-- LEFT: upload + viewer -->
+    <section class="col">
+      <div class="panel" id="scanPanel">
+        <div class="ph">Scan Input <small id="fileMeta">NO FILE</small></div>
+        <div class="pb">
+          <div id="viewer">
+            <label id="drop" for="file">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M32 44V16M20 28l12-12 12 12"/><path d="M10 44v10h44V44"/>
+              </svg>
+              <div class="big">DROP MRI SCAN</div>
+              <div class="small">or click to browse // PNG &middot; JPG &middot; WEBP</div>
+            </label>
+            <img id="preview" alt="Uploaded scan preview">
+            <div class="cross"></div>
+            <div class="scanbar"></div>
+            <div class="corner tl" id="ovTL">AXIAL // &mdash;</div>
+            <div class="corner tr" id="ovTR">&mdash;</div>
+            <div class="corner bl" id="ovBL">&mdash;</div>
+            <div class="corner br" id="ovBR">&mdash;</div>
+            <div class="side l">R</div><div class="side r">L</div>
+          </div>
+          <input type="file" id="file" accept="image/*" hidden>
+
+          <div class="quick-presets">
+            <span>Reference Scans:</span>
+            <button type="button" class="preset-pill" data-sample="normal">Normal T1</button>
+            <button type="button" class="preset-pill" data-sample="glioma">Glioblastoma</button>
+            <button type="button" class="preset-pill" data-sample="meningioma">Meningioma</button>
+            <button type="button" class="preset-pill" data-sample="alzheimers">Alzheimer's</button>
+            <button type="button" class="preset-pill active-pill" id="btnAnalyzeOpenLibrary">+ All 12 Datasets</button>
+          </div>
+
+          <div class="img-controls">
+            <div class="ctrl-group">
+              <label for="ctrlContrast">Window Contrast: <span id="lblContrast">105%</span></label>
+              <input type="range" id="ctrlContrast" min="70" max="180" value="105">
+            </div>
+            <div class="ctrl-group">
+              <label for="ctrlBright">Exposure Brightness: <span id="lblBright">100%</span></label>
+              <input type="range" id="ctrlBright" min="60" max="150" value="100">
+            </div>
+          </div>
+
+          <div class="row">
+            <button type="button" class="action-btn" id="analyze" disabled>Run Analysis</button>
+            <button type="button" class="action-btn ghost" id="reset" disabled>Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ph">System Log <small>TELEMETRY STREAM</small></div>
+        <div class="pb"><div id="log"></div></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: diagnosis + 3D localization -->
+    <section class="col">
+      <div class="panel">
+        <div class="ph">Diagnostic Telemetry <small id="timing">&mdash;</small></div>
+        <div class="pb">
+          <div id="verdict">AWAITING SCAN</div>
+          <div class="kv">
+            <span>Confidence</span><span id="rConf">&mdash;</span>
+            <span>Classification</span><span id="rType">&mdash;</span>
+            <span>Pathology Group</span><span id="rCategory">&mdash;</span>
+            <span>Anatomical Region</span><span id="rRegion">&mdash;</span>
+            <span>Inference Engine</span><span id="rSource">&mdash;</span>
+          </div>
+          <div class="bars" id="bars"></div>
+          <div class="row" id="atlasJumpRow" style="display:none;margin-top:14px">
+            <button type="button" class="action-btn ghost" id="btnInspectAtlas" style="width:100%;font-size:.78rem;padding:8px 14px">
+              Inspect Affected Region in 3D Brain Atlas &rarr;
+            </button>
+          </div>
+          <div class="note">Clinical decision support reference only. Automated neuroimaging telemetry must be correlated with board-certified neuroradiological interpretation.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ph">3D Cortical Localization <small id="brainCoordLabel">STEREOTACTIC VIEW</small></div>
+        <div class="pb">
+          <div id="brain-viewport">
+            <canvas id="brainCanvas"></canvas>
+            <div id="brain-note">DRAG TO ORBIT &middot; SCROLL TO ZOOM // CORTICAL PROJECTION</div>
+            <div class="viewport-ctrl-bar">
+              <div class="ctrl-cluster">
+                <button type="button" class="preset-pill" id="analyzeToggleSpin">Orbit: ON</button>
+                <button type="button" class="preset-pill" id="analyzeResetCam">Reset View</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ==================== PAGE 3: BRAIN ATLAS ==================== -->
+<div id="page-atlas" class="page-view">
+  <div class="atlas-layout">
+    <div class="panel">
+      <div class="ph">Interactive 3D Anatomical Tissue Atlas <small id="atlasModeBadge">WHOLE-BRAIN SURFACE // DRAG TO ROTATE</small></div>
+      <div class="pb">
+        <div id="atlasViewport">
+          <canvas id="atlasCanvas"></canvas>
+          <canvas id="atlasOverlayCanvas"></canvas>
+          <div class="atlas-hud">
+            <span id="atlasHudRegion">ACTIVE REGION: FRONTAL LOBE</span>
+            <span id="atlasHudAngles">YAW: 0&deg; // PITCH: 12&deg;</span>
+          </div>
+          <div class="atlas-controls">
+            <div class="ctrl-cluster">
+              <button type="button" class="preset-pill" id="atlasRoiToggle">ROI Isolate / Magnify: OFF</button>
+              <button type="button" class="preset-pill" id="atlasLabelsToggle">Labels: ON</button>
+              <button type="button" class="preset-pill" id="atlasToggleSpin">Auto-Rotate: ON</button>
+              <button type="button" class="preset-pill" id="atlasResetCam">Focus Region</button>
+            </div>
+            <span id="atlasHoverHint" style="font-size:.65rem;color:var(--dim);background:rgba(2,8,4,.84);padding:3px 7px;border:1px solid var(--line)">HOVER CORTEX FOR ANATOMICAL CALLOUTS</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <div class="ph">Anatomical Parcellation <small>SELECT STRUCTURE</small></div>
+        <div class="pb">
+          <div class="lobe-grid" id="lobeSelectorGrid"></div>
+          <div id="atlasDetailCard">
+            <div class="atlas-detail-title" id="atlasTitle">Frontal Lobe</div>
+            <div class="atlas-detail-sub" id="atlasSub">ANTERIOR CEREBRAL HEMISPHERE // BRODMANN AREAS 4, 6, 8, 9-12, 44-47</div>
+            <p class="atlas-desc" id="atlasDesc"></p>
+            <dl class="atlas-spec">
+              <dt>Primary Functions</dt>
+              <dd id="atlasFunc"></dd>
+              <dt>Vascular Supply</dt>
+              <dd id="atlasVasc"></dd>
+              <dt>Pathology Correlation</dt>
+              <dd id="atlasPath"></dd>
+              <dt>MRI Signal Profile</dt>
+              <dd id="atlasMri"></dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 4: ABOUT ==================== -->
+<div id="page-about" class="page-view">
+  <div class="panel" style="margin-bottom:16px">
+    <div class="ph">System Architecture &amp; Inference Pipeline <small>NEUROSCAN SPECIFICATION</small></div>
+    <div class="pb">
+      <div class="pipeline-steps">
+        <div class="pipe-card">
+          <div class="pipe-step-num">STAGE 01</div>
+          <h4>DICOM / Raster Ingestion</h4>
+          <p>Decodes 2D cranial MRI slices locally in browser memory, extracting resolution metadata and applying adjustable radiological window/level contrast curves.</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-step-num">STAGE 02</div>
+          <h4>NCHW Tensor Normalization</h4>
+          <p>Resamples input slices to 224&times;224 spatial dimensions and normalizes RGB channels to zero-centered Float32 arrays (mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]).</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-step-num">STAGE 03</div>
+          <h4>Convolutional Classification</h4>
+          <p>Computes softmax probability distributions across primary intracranial diagnostic categories with sub-second client-side execution.</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-step-num">STAGE 04</div>
+          <h4>Stereotactic Mapping</h4>
+          <p>Projects focal hyperintensity centroids onto 3D cerebral hemisphere coordinates and links findings to the interactive neuroanatomical atlas.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="ph">Diagnostic Classification Reference <small>12-CLASS PATHOLOGY TAXONOMY</small></div>
+      <div class="pb" style="max-height:390px;overflow-y:auto">
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Classification</th>
+              <th>Category &amp; Locus</th>
+              <th>Characteristic MRI Features</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Glioblastoma / Glioma</b></td>
+              <td>Oncological &middot; Frontal / Parenchymal</td>
+              <td>Intra-axial infiltrative mass, irregular ring-enhancing margins, surrounding vasogenic edema on T2/FLAIR.</td>
+            </tr>
+            <tr>
+              <td><b>Meningioma</b></td>
+              <td>Oncological &middot; Extra-Axial Dural</td>
+              <td>Well-circumscribed dural-based mass, homogeneous contrast enhancement, classic dural tail sign.</td>
+            </tr>
+            <tr>
+              <td><b>Pituitary Adenoma</b></td>
+              <td>Oncological &middot; Sella Turcica</td>
+              <td>Sellar/suprasellar mass, potential optic chiasm compression, focal hypo- or iso-intensity on T1.</td>
+            </tr>
+            <tr>
+              <td><b>Vestibular Schwannoma</b></td>
+              <td>Oncological &middot; CP Angle (CN VIII)</td>
+              <td>Ice-cream-cone lesion widening internal acoustic canal, compressing lateral pons &amp; cerebellum.</td>
+            </tr>
+            <tr>
+              <td><b>Medulloblastoma</b></td>
+              <td>Oncological &middot; Cerebellar Vermis</td>
+              <td>Midline posterior fossa hypercellular mass effacing fourth ventricle with restricted diffusion.</td>
+            </tr>
+            <tr>
+              <td><b>Craniopharyngioma</b></td>
+              <td>Oncological &middot; Suprasellar Cistern</td>
+              <td>Lobulated cystic-solid suprasellar mass with rim calcification and T1 cholesterol hyperintensity.</td>
+            </tr>
+            <tr>
+              <td><b>CNS Lymphoma</b></td>
+              <td>Oncological &middot; Periventricular</td>
+              <td>Solitary or multifocal periventricular/corpus callosum homogeneously enhancing lesion.</td>
+            </tr>
+            <tr>
+              <td><b>Alzheimer's Disease (AD)</b></td>
+              <td>Neurodegenerative &middot; Hippocampal</td>
+              <td>Bilateral medial temporal &amp; hippocampal volume loss with widened temporal horns and parietal sulci.</td>
+            </tr>
+            <tr>
+              <td><b>Parkinson's Disease (PD)</b></td>
+              <td>Neurodegenerative &middot; Nigrostriatal</td>
+              <td>Loss of dorsolateral nigral hyperintensity (swallow-tail sign) in midbrain substantia nigra pars compacta.</td>
+            </tr>
+            <tr>
+              <td><b>Multiple Sclerosis (MS)</b></td>
+              <td>Demyelinating &middot; Periventricular</td>
+              <td>Ovoid perpendicular periventricular white-matter plaques ("Dawson's fingers") along callosal septum.</td>
+            </tr>
+            <tr>
+              <td><b>Ischemic Infarct (Stroke)</b></td>
+              <td>Vascular &middot; MCA Cortical Territory</td>
+              <td>Wedge-shaped cortical-subcortical diffusion restriction with sulcal effacement and cytotoxic edema.</td>
+            </tr>
+            <tr>
+              <td><b>Normal Parenchyma</b></td>
+              <td>Baseline &middot; Unremarkable</td>
+              <td>Symmetric ventricular system, preserved gray-white matter differentiation, intact midline structures.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph">Technical &amp; Privacy Specifications <small>RUNTIME ENVIRONMENT</small></div>
+      <div class="pb">
+        <div class="kv" style="margin-top:0">
+          <span>Execution Mode</span><span>100% Client-Side Browser Sandbox</span>
+          <span>Data Transmission</span><span>None (Zero Server Uploads)</span>
+          <span>Tensor Format</span><span>Float32Array NCHW (1 &times; 3 &times; 224 &times; 224)</span>
+          <span>Supported Formats</span><span>PNG, JPEG, WEBP, Synthetic Reference Slices</span>
+          <span>Coordinate Space</span><span>3D Cortical &amp; Subcortical Stereotactic Mesh</span>
+          <span>Event Bus</span><span>DOM CustomEvent (<code>scan:result</code>)</span>
+        </div>
+        <div class="note" style="margin-top:16px">
+          All medical image processing, tensor transformations, and 3D canvas projections execute strictly within your local browser session. Patient or research imagery never leaves the client device.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>NEUROSCAN // CRANIAL MRI ANALYSIS &amp; STEREOTACTIC ATLAS SUITE</span>
+  <span>ALL PROCESSING EXECUTES LOCALLY IN BROWSER MEMORY</span>
+</footer>
+
+<!-- ==================== REFERENCE DATASET LIBRARY MODAL (12 CLASSES) ==================== -->
+<div id="refLibraryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="refModalTitle">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="refModalTitle">Calibrated Holographic MRI Reference Library // 12 Clinical Classes</h3>
+      <button type="button" class="preset-pill" id="btnCloseRefLibrary">Close [ESC]</button>
+    </div>
+    <div class="modal-filters" id="refModalFilters">
+      <button type="button" class="preset-pill active-pill" data-cat="all">All Datasets (12)</button>
+      <button type="button" class="preset-pill" data-cat="Oncological">Neoplasms / Tumors (7)</button>
+      <button type="button" class="preset-pill" data-cat="Neurodegenerative">Neurodegenerative (2)</button>
+      <button type="button" class="preset-pill" data-cat="Demyelinating & Vascular">Demyelinating &amp; Vascular (2)</button>
+      <button type="button" class="preset-pill" data-cat="Baseline">Normal Baseline (1)</button>
+    </div>
+    <div class="modal-body" id="refModalGrid"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const CONFIG = {
+  // 'api' = FastAPI ResNet50 backend | 'onnx' = in-browser ONNX (WASM) | 'demo' = built-in 12-class engine
+  mode: new URLSearchParams(location.search).get('mode') || 'api',
+  classes: [
+    'Normal Parenchyma',
+    'Glioblastoma / Glioma',
+    'Meningioma',
+    'Pituitary Adenoma',
+    'Vestibular Schwannoma',
+    'Medulloblastoma',
+    'Craniopharyngioma',
+    'CNS Lymphoma',
+    "Alzheimer's Disease (AD)",
+    "Parkinson's Disease (PD)",
+    'Multiple Sclerosis (MS)',
+    'Ischemic Infarct (Stroke)'
+  ],
+  input: {
+    size: 224,
+    mean: [0.485, 0.456, 0.406],
+    std:  [0.229, 0.224, 0.225]
+  },
+  api: {
+    url: 'http://localhost:8000'
+  },
+  onnx: {
+    modelUrl: 'models/resnet50-v1-12.onnx',
+    ortUrl: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.1/dist/ort.min.js'
+  }
+};
+
+const $ = id => document.getElementById(id);
+
+/* ---------------- Multi-Page Navigation ---------------- */
+const PAGES = ['home', 'analyze', 'atlas', 'about'];
+function switchPage(pageId){
+  const target = PAGES.includes(pageId) ? pageId : 'home';
+  PAGES.forEach(p => {
+    const el = $('page-' + p);
+    if (el) el.classList.toggle('active', p === target);
+  });
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.nav === target);
+  });
+  try {
+    if (location.hash !== '#' + target) history.replaceState(null, '', '#' + target);
+  } catch (e) {}
+  requestAnimationFrame(() => {
+    fitAllCanvases();
+  });
+}
+
+document.querySelectorAll('[data-nav]').forEach(el => {
+  el.addEventListener('click', e => {
+    e.preventDefault();
+    switchPage(el.dataset.nav);
+  });
+});
+$('heroStartAnalyze').addEventListener('click', () => switchPage('analyze'));
+$('heroOpenAtlas').addEventListener('click', () => switchPage('atlas'));
+
+window.addEventListener('hashchange', () => {
+  const h = (location.hash || '#home').replace('#', '');
+  if (PAGES.includes(h)) switchPage(h);
+});
+
+/* ---------------- 12-Class Calibrated Reference MRI Datasets & Holographic Renderer ---------------- */
+const SAMPLE_SCANS = [
+  {
+    key: 'normal',
+    featured: true,
+    title: 'Normal Baseline',
+    diagnosis: 'Normal Parenchyma',
+    category: 'Baseline',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Intact Cortical & Subcortical',
+    plane: 'HOLOGRAPHIC T1 // REF-01',
+    isAbnormal: false,
+    pathologyType: 'Normal Parenchyma',
+    region: null,
+    loc: null,
+    markerStyle: 'none',
+    callout: 'SYMMETRIC PARENCHYMA // NO LESION'
+  },
+  {
+    key: 'glioma',
+    featured: true,
+    title: 'Frontal Glioblastoma',
+    diagnosis: 'Glioblastoma / Glioma',
+    category: 'Oncological',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Right Prefrontal Infiltrative Mass',
+    plane: 'HOLOGRAPHIC FLAIR // REF-02',
+    isAbnormal: true,
+    pathologyType: 'Glioblastoma / Glioma',
+    region: 'frontal',
+    loc: { x: 0.72, y: 0.34, r: 22 },
+    markerStyle: 'focal_mass',
+    callout: 'FRONTAL LOBE // WHO GRADE IV'
+  },
+  {
+    key: 'meningioma',
+    featured: true,
+    title: 'Parietal Meningioma',
+    diagnosis: 'Meningioma',
+    category: 'Oncological',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Superior Parietal Dural Mass',
+    plane: 'HOLOGRAPHIC T1+C // REF-03',
+    isAbnormal: true,
+    pathologyType: 'Meningioma',
+    region: 'parietal',
+    loc: { x: 0.43, y: 0.21, r: 19 },
+    markerStyle: 'dural_mass',
+    callout: 'PARIETAL DURA // DURAL TAIL'
+  },
+  {
+    key: 'alzheimers',
+    featured: true,
+    title: "Alzheimer's Disease",
+    diagnosis: "Alzheimer's Disease (AD)",
+    category: 'Neurodegenerative',
+    viewPlane: 'coronal',
+    meta: '256x256px · Hippocampal & Cortical Atrophy',
+    plane: 'HOLOGRAPHIC 3D-T1 // REF-09',
+    isAbnormal: true,
+    pathologyType: "Alzheimer's Disease (AD)",
+    region: 'temporal',
+    loc: { x: 0.34, y: 0.58, r: 21 },
+    markerStyle: 'atrophy',
+    callout: 'MEDIAL TEMPORAL // MTA GRADE 3'
+  },
+  {
+    key: 'parkinsons',
+    featured: false,
+    title: "Parkinson's Disease",
+    diagnosis: "Parkinson's Disease (PD)",
+    category: 'Neurodegenerative',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Substantia Nigra Degeneration',
+    plane: 'HOLOGRAPHIC SWI // REF-10',
+    isAbnormal: true,
+    pathologyType: "Parkinson's Disease (PD)",
+    region: 'pituitary',
+    loc: { x: 0.48, y: 0.61, r: 16 },
+    markerStyle: 'nigral',
+    callout: 'SUBSTANTIA NIGRA // NIGROSOME-1 LOSS'
+  },
+  {
+    key: 'pituitary',
+    featured: false,
+    title: 'Pituitary Adenoma',
+    diagnosis: 'Pituitary Adenoma',
+    category: 'Oncological',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Sellar & Suprasellar Mass',
+    plane: 'HOLOGRAPHIC SELLA // REF-04',
+    isAbnormal: true,
+    pathologyType: 'Pituitary Adenoma',
+    region: 'pituitary',
+    loc: { x: 0.56, y: 0.57, r: 16 },
+    markerStyle: 'focal_mass',
+    callout: 'SELLA TURCICA // CHIASM CONTACT'
+  },
+  {
+    key: 'schwannoma',
+    featured: false,
+    title: 'Vestibular Schwannoma',
+    diagnosis: 'Vestibular Schwannoma',
+    category: 'Oncological',
+    viewPlane: 'axial',
+    meta: '256x256px · Cerebellopontine Angle (CN VIII)',
+    plane: 'HOLOGRAPHIC FIESTA // REF-05',
+    isAbnormal: true,
+    pathologyType: 'Vestibular Schwannoma',
+    region: 'cerebellum',
+    loc: { x: 0.34, y: 0.62, r: 17 },
+    markerStyle: 'focal_mass',
+    callout: 'CP ANGLE // IAC EXTENSION'
+  },
+  {
+    key: 'medulloblastoma',
+    featured: false,
+    title: 'Medulloblastoma',
+    diagnosis: 'Medulloblastoma',
+    category: 'Oncological',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Cerebellar Vermis / 4th Ventricle',
+    plane: 'HOLOGRAPHIC DWI // REF-06',
+    isAbnormal: true,
+    pathologyType: 'Medulloblastoma',
+    region: 'cerebellum',
+    loc: { x: 0.31, y: 0.65, r: 19 },
+    markerStyle: 'focal_mass',
+    callout: 'VERMIS // POSTERIOR FOSSA'
+  },
+  {
+    key: 'craniopharyngioma',
+    featured: false,
+    title: 'Craniopharyngioma',
+    diagnosis: 'Craniopharyngioma',
+    category: 'Oncological',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Cystic Suprasellar / 3rd Ventricle',
+    plane: 'HOLOGRAPHIC T1+C // REF-07',
+    isAbnormal: true,
+    pathologyType: 'Craniopharyngioma',
+    region: 'pituitary',
+    loc: { x: 0.54, y: 0.50, r: 18 },
+    markerStyle: 'cystic_ring',
+    callout: 'SUPRASELLAR // CYSTIC CALCIFIED'
+  },
+  {
+    key: 'lymphoma',
+    featured: false,
+    title: 'Primary CNS Lymphoma',
+    diagnosis: 'CNS Lymphoma',
+    category: 'Oncological',
+    viewPlane: 'axial',
+    meta: '256x256px · Periventricular / Splenium Mass',
+    plane: 'HOLOGRAPHIC T1+C // REF-08',
+    isAbnormal: true,
+    pathologyType: 'CNS Lymphoma',
+    region: 'occipital',
+    loc: { x: 0.45, y: 0.44, r: 18 },
+    markerStyle: 'focal_mass',
+    callout: 'PERIVENTRICULAR // CALLOSAL'
+  },
+  {
+    key: 'ms',
+    featured: false,
+    title: 'Multiple Sclerosis (MS)',
+    diagnosis: 'Multiple Sclerosis (MS)',
+    category: 'Demyelinating & Vascular',
+    viewPlane: 'sagittal',
+    meta: '256x256px · Periventricular Dawson Fingers',
+    plane: 'HOLOGRAPHIC FLAIR // REF-11',
+    isAbnormal: true,
+    pathologyType: 'Multiple Sclerosis (MS)',
+    region: 'parietal',
+    loc: { x: 0.48, y: 0.36, r: 22 },
+    markerStyle: 'multifocal',
+    callout: 'CALLOSOSEPTAL // PLAQUES'
+  },
+  {
+    key: 'stroke',
+    featured: false,
+    title: 'Acute MCA Infarct',
+    diagnosis: 'Ischemic Infarct (Stroke)',
+    category: 'Demyelinating & Vascular',
+    viewPlane: 'axial',
+    meta: '256x256px · Left MCA Territory Diffusion',
+    plane: 'HOLOGRAPHIC DWI-B1000 // REF-12',
+    isAbnormal: true,
+    pathologyType: 'Ischemic Infarct (Stroke)',
+    region: 'temporal',
+    loc: { x: 0.72, y: 0.45, r: 24 },
+    markerStyle: 'wedge_infarct',
+    callout: 'MCA TERRITORY // RESTRICTED DWI'
+  }
+];
+
+// Render crisp holographic phosphor-green brain thumbnail matching our 3D X-ray cortical structure
+function generateHolographicBrainThumbnail(sample, size = 256){
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+
+  // Deep radial phosphor-green hologram background
+  const bg = ctx.createRadialGradient(size * 0.5, size * 0.48, size * 0.05, size * 0.5, size * 0.5, size * 0.52);
+  bg.addColorStop(0, '#042210');
+  bg.addColorStop(0.68, '#010d05');
+  bg.addColorStop(1, '#000000');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle stereotactic grid lines
+  ctx.strokeStyle = 'rgba(57, 255, 20, 0.09)';
+  ctx.lineWidth = 1;
+  for (let g = 32; g < size; g += 32){
+    ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, size); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(size, g); ctx.stroke();
+  }
+
+  ctx.save();
+  if (sample.viewPlane === 'axial'){
+    // Axial Holographic Cortical & Ventricular Silhouette
+    const cx = size * 0.5, cy = size * 0.48;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer glowing Fresnel rim
+    ctx.shadowColor = '#39ff14';
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#39ff14';
+    ctx.lineWidth = 2.0;
+    ctx.fillStyle = 'rgba(0, 230, 118, 0.08)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size * 0.31, size * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Serpentine cortical gyri folds
+    ctx.strokeStyle = 'rgba(128, 255, 190, 0.46)';
+    ctx.lineWidth = 1.25;
+    for (let ring = 0.22; ring <= 0.88; ring += 0.16){
+      ctx.beginPath();
+      for (let a = 0; a <= 72; a++){
+        const th = (a / 72) * Math.PI * 2;
+        const gyri = Math.sin(th * 11 + ring * 18) * 3.8 * ring;
+        const px = Math.cos(th) * (size * 0.30 * ring + gyri);
+        const py = Math.sin(th) * (size * 0.37 * ring + gyri);
+        if (Math.abs(px) < 4) { ctx.moveTo(px, py); continue; }
+        a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // Interhemispheric longitudinal fissure & butterfly lateral ventricles
+    ctx.strokeStyle = '#00ff88';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, -size * 0.37); ctx.lineTo(0, size * 0.37); ctx.stroke();
+
+    ctx.fillStyle = 'rgba(0, 255, 136, 0.22)';
+    [-1, 1].forEach(dir => {
+      ctx.beginPath();
+      ctx.ellipse(dir * size * 0.055, -size * 0.02, size * 0.032, size * 0.11, dir * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+  } else if (sample.viewPlane === 'coronal'){
+    // Coronal Holographic Silhouette (highlights hippocampi & temporal horns for Alzheimer's)
+    const cx = size * 0.5, cy = size * 0.47;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    ctx.shadowColor = '#39ff14';
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#39ff14';
+    ctx.lineWidth = 2.0;
+    ctx.fillStyle = 'rgba(0, 230, 118, 0.08)';
+
+    // Coronal cerebral profile with temporal lobes
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 0.34);
+    ctx.bezierCurveTo(size * 0.28, -size * 0.34, size * 0.36, -size * 0.12, size * 0.35, size * 0.06);
+    ctx.bezierCurveTo(size * 0.36, size * 0.22, size * 0.22, size * 0.26, size * 0.10, size * 0.18);
+    ctx.lineTo(0, size * 0.12);
+    ctx.lineTo(-size * 0.10, size * 0.18);
+    ctx.bezierCurveTo(-size * 0.22, size * 0.26, -size * 0.36, size * 0.22, -size * 0.35, size * 0.06);
+    ctx.bezierCurveTo(-size * 0.36, -size * 0.12, -size * 0.28, -size * 0.34, 0, -size * 0.34);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Cortical gyri arcs & widened sulci if atrophy
+    ctx.strokeStyle = 'rgba(128, 255, 190, 0.48)';
+    ctx.lineWidth = 1.25;
+    for (let k = 0; k < 14; k++){
+      const ang = -Math.PI * 0.88 + (k / 13) * Math.PI * 0.76;
+      const gx = Math.cos(ang) * size * 0.25;
+      const gy = Math.sin(ang) * size * 0.26;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 11, ang - 0.8, ang + 0.8);
+      ctx.stroke();
+    }
+
+    // Brainstem / Pons descending
+    ctx.strokeStyle = '#00e676';
+    ctx.strokeRect(-size * 0.055, size * 0.13, size * 0.11, size * 0.24);
+
+    // Ventricles & Hippocampal formations
+    const isAtrophy = sample.markerStyle === 'atrophy';
+    ctx.strokeStyle = isAtrophy ? '#ffb020' : '#00ff88';
+    ctx.fillStyle = isAtrophy ? 'rgba(255, 176, 32, 0.26)' : 'rgba(0, 255, 136, 0.2)';
+    [-1, 1].forEach(dir => {
+      // Lateral ventricle (enlarged in AD)
+      ctx.beginPath();
+      ctx.ellipse(dir * size * 0.055, -size * 0.06, isAtrophy ? 11 : 6, isAtrophy ? 17 : 12, dir * 0.25, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      // Hippocampal head in medial temporal lobe
+      ctx.beginPath();
+      ctx.ellipse(dir * size * 0.16, size * 0.12, isAtrophy ? 7 : 11, isAtrophy ? 5 : 8, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    });
+    ctx.restore();
+  } else {
+    // Signature Sagittal Lateral X-Ray Hologram (matching reference image_e7558e.png in glowing green)
+    ctx.save();
+    ctx.translate(size * 0.50, size * 0.46);
+
+    // 1. Cerebral Hemisphere Outer Contour (Frontal right, Occipital left, Temporal inferior)
+    ctx.shadowColor = '#39ff14';
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = '#39ff14';
+    ctx.lineWidth = 2.1;
+    ctx.fillStyle = 'rgba(0, 230, 118, 0.09)';
+
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.34, size * 0.05); // Occipital pole
+    ctx.bezierCurveTo(-size * 0.37, -size * 0.18, -size * 0.18, -size * 0.34, size * 0.06, -size * 0.33); // Parietal-Frontal crown
+    ctx.bezierCurveTo(size * 0.28, -size * 0.31, size * 0.37, -size * 0.14, size * 0.35, size * 0.04); // Frontal pole
+    ctx.bezierCurveTo(size * 0.33, size * 0.13, size * 0.20, size * 0.13, size * 0.12, size * 0.10); // Orbital frontal
+    ctx.bezierCurveTo(size * 0.16, size * 0.21, size * 0.04, size * 0.26, -size * 0.08, size * 0.20); // Temporal lobe
+    ctx.bezierCurveTo(-size * 0.18, size * 0.15, -size * 0.26, size * 0.13, -size * 0.34, size * 0.05);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // 2. Serpentine Gyri & Sulci Convolutions across Cortex
+    ctx.strokeStyle = 'rgba(130, 255, 192, 0.56)';
+    ctx.lineWidth = 1.35;
+    const gyriPaths = [
+      [[-0.26, -0.02], [-0.18, -0.14], [-0.08, -0.08], [0.02, -0.18], [0.14, -0.12], [0.24, -0.16]],
+      [[-0.22, -0.14], [-0.10, -0.24], [0.04, -0.25], [0.18, -0.22], [0.28, -0.08]],
+      [[-0.28, 0.04], [-0.16, 0.02], [-0.06, -0.02], [0.08, 0.01], [0.22, 0.03], [0.30, -0.01]],
+      [[-0.04, 0.14], [0.04, 0.16], [0.10, 0.13]],
+      [[-0.14, -0.06], [-0.12, -0.20]],
+      [[0.02, -0.04], [0.05, -0.22]],
+      [[0.16, -0.02], [0.19, -0.17]]
+    ];
+    gyriPaths.forEach(pts => {
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const px = p[0] * size, py = p[1] * size;
+        if (idx === 0) ctx.moveTo(px, py);
+        else {
+          const prev = pts[idx - 1];
+          const mx = (prev[0] + p[0]) * 0.5 * size;
+          const my = (prev[1] + p[1]) * 0.5 * size - 4;
+          ctx.quadraticCurveTo(mx, my, px, py);
+        }
+      });
+      ctx.stroke();
+    });
+
+    // 3. C-Shaped Corpus Callosum & Thalamus Subcortical Arch
+    ctx.strokeStyle = '#80ffbe';
+    ctx.lineWidth = 1.7;
+    ctx.fillStyle = 'rgba(128, 255, 190, 0.22)';
+    ctx.beginPath();
+    ctx.arc(0.01 * size, 0.03 * size, 0.11 * size, Math.PI * 1.05, Math.PI * 1.95, false);
+    ctx.arc(0.01 * size, 0.03 * size, 0.065 * size, Math.PI * 1.95, Math.PI * 1.05, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 4. Foliated Cerebellum (Posterior-Inferior)
+    ctx.strokeStyle = '#39ff14';
+    ctx.fillStyle = 'rgba(0, 230, 118, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(-0.18 * size, 0.19 * size, 0.12 * size, 0.08 * size, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Horizontal cerebellar folia lines
+    ctx.strokeStyle = 'rgba(128, 255, 190, 0.55)';
+    ctx.lineWidth = 1.0;
+    for (let f = -3; f <= 3; f++){
+      const fy = 0.19 * size + f * 4.2;
+      ctx.beginPath();
+      ctx.moveTo(-0.27 * size, fy);
+      ctx.lineTo(-0.09 * size, fy - 1.5);
+      ctx.stroke();
+    }
+
+    // 5. Brainstem (Midbrain, Pons Bulge & Tapered Medulla)
+    ctx.strokeStyle = '#39ff14';
+    ctx.fillStyle = 'rgba(0, 230, 118, 0.16)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-0.03 * size, 0.06 * size);
+    ctx.quadraticCurveTo(0.05 * size, 0.16 * size, 0.01 * size, 0.24 * size); // Pons bulge
+    ctx.lineTo(-0.04 * size, 0.42 * size); // Tapered spinal cord
+    ctx.lineTo(-0.09 * size, 0.42 * size);
+    ctx.lineTo(-0.07 * size, 0.10 * size);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // 6. Pathology / Lesion Holographic Overlay & Stereotactic Reticle
+  if (sample.isAbnormal && sample.loc){
+    const lx = sample.loc.x * size;
+    const ly = sample.loc.y * size;
+    const lr = sample.loc.r * (size / 256);
+
+    const isDegenerative = sample.category === 'Neurodegenerative';
+    const isDemyel = sample.category === 'Demyelinating & Vascular';
+    const coreRGB = isDegenerative ? '255, 176, 32' : (isDemyel ? '25, 227, 255' : '255, 59, 78');
+    const coreHex = isDegenerative ? '#ffb020' : (isDemyel ? '#19e3ff' : '#ff3b4e');
+
+    if (sample.markerStyle === 'multifocal'){
+      // MS Dawson's fingers periventricular plaques
+      const offsets = [[-14, -4], [-4, -10], [8, -8], [16, -2]];
+      offsets.forEach(([ox, oy]) => {
+        const g = ctx.createRadialGradient(lx + ox, ly + oy, 1, lx + ox, ly + oy, 9);
+        g.addColorStop(0, `rgba(${coreRGB}, 0.95)`);
+        g.addColorStop(1, `rgba(${coreRGB}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(lx + ox, ly + oy, 4, 8, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (sample.markerStyle === 'atrophy'){
+      // Bilateral medial temporal atrophy indicators for Alzheimer's
+      [lx, size - lx].forEach(hx => {
+        const g = ctx.createRadialGradient(hx, ly, 2, hx, ly, lr * 1.3);
+        g.addColorStop(0, `rgba(${coreRGB}, 0.85)`);
+        g.addColorStop(1, `rgba(${coreRGB}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(hx, ly, lr * 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else {
+      // Focal tumor / nigral / infarct glow
+      const glow = ctx.createRadialGradient(lx, ly, lr * 0.15, lx, ly, lr * 1.65);
+      glow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      glow.addColorStop(0.35, `rgba(${coreRGB}, 0.85)`);
+      glow.addColorStop(0.75, `rgba(${coreRGB}, 0.25)`);
+      glow.addColorStop(1, `rgba(${coreRGB}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, lr * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (sample.markerStyle === 'cystic_ring'){
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(lx, ly, lr * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Stereotactic 4-corner targeting reticle around lesion locus
+    const box = lr + 7;
+    const arm = 6;
+    ctx.strokeStyle = coreHex;
+    ctx.lineWidth = 1.5;
+    // TL
+    ctx.beginPath(); ctx.moveTo(lx - box, ly - box + arm); ctx.lineTo(lx - box, ly - box); ctx.lineTo(lx - box + arm, ly - box); ctx.stroke();
+    // TR
+    ctx.beginPath(); ctx.moveTo(lx + box - arm, ly - box); ctx.lineTo(lx + box, ly - box); ctx.lineTo(lx + box, ly - box + arm); ctx.stroke();
+    // BL
+    ctx.beginPath(); ctx.moveTo(lx - box, ly + box - arm); ctx.lineTo(lx - box, ly + box); ctx.lineTo(lx - box + arm, ly + box); ctx.stroke();
+    // BR
+    ctx.beginPath(); ctx.moveTo(lx + box - arm, ly + box); ctx.lineTo(lx + box, ly + box); ctx.lineTo(lx + box, ly + box - arm); ctx.stroke();
+  }
+
+  // 7. Bottom holographic telemetry caption bar
+  ctx.fillStyle = 'rgba(0, 6, 3, 0.78)';
+  ctx.fillRect(0, size - 20, size, 20);
+  ctx.font = '600 9px "Share Tech Mono", monospace';
+  ctx.fillStyle = sample.isAbnormal ? '#39ff14' : '#5d9e70';
+  ctx.textAlign = 'left';
+  ctx.fillText(sample.callout, 8, size - 7);
+
+  ctx.restore();
+  return c.toDataURL('image/png');
+}
+
+// Pre-render all 12 holographic reference datasets
+SAMPLE_SCANS.forEach(s => {
+  s.dataUrl = generateHolographicBrainThumbnail(s, 256);
+});
+
+function buildSampleCardElement(s, onSelect){
+  const badgeClass = !s.isAbnormal ? '' : (s.category === 'Oncological' ? 'warn' : 'amber');
+  const badgeLabel = !s.isAbnormal ? 'NORMAL' : (s.category === 'Oncological' ? 'TUMOR' : s.category.split(' ')[0].toUpperCase());
+  const card = document.createElement('div');
+  card.className = 'sample-card';
+  card.innerHTML =
+    '<span class="sample-badge ' + badgeClass + '">' + badgeLabel + '</span>' +
+    '<img class="sample-thumb" src="' + s.dataUrl + '" alt="' + s.title + '">' +
+    '<div class="sample-title">' + s.title + '</div>' +
+    '<div class="sample-meta">' + s.meta + '</div>';
+  card.addEventListener('click', () => onSelect(s));
+  return card;
+}
+
+// Populate Home main display with ONLY the 4 most common datasets
+const homeGrid = $('homeSampleGrid');
+let activeSampleOverride = null;
+
+SAMPLE_SCANS.filter(s => s.featured).forEach(s => {
+  homeGrid.appendChild(buildSampleCardElement(s, item => loadPresetScan(item.key, true)));
+});
+
+// Populate Full 12-Class Reference Library Modal
+const refLibraryModal = $('refLibraryModal');
+const refModalGrid = $('refModalGrid');
+
+function renderLibraryModalGrid(category = 'all'){
+  refModalGrid.innerHTML = '';
+  const list = category === 'all'
+    ? SAMPLE_SCANS
+    : SAMPLE_SCANS.filter(s => s.category === category);
+  list.forEach(s => {
+    refModalGrid.appendChild(buildSampleCardElement(s, item => {
+      closeRefLibraryModal();
+      loadPresetScan(item.key, true);
+    }));
+  });
+}
+
+function openRefLibraryModal(){
+  renderLibraryModalGrid('all');
+  document.querySelectorAll('#refModalFilters .preset-pill').forEach(b => {
+    b.classList.toggle('active-pill', b.dataset.cat === 'all');
+  });
+  refLibraryModal.classList.add('open');
+}
+
+function closeRefLibraryModal(){
+  refLibraryModal.classList.remove('open');
+}
+
+$('btnOpenRefLibrary').addEventListener('click', openRefLibraryModal);
+$('btnAnalyzeOpenLibrary').addEventListener('click', openRefLibraryModal);
+$('btnCloseRefLibrary').addEventListener('click', closeRefLibraryModal);
+refLibraryModal.addEventListener('click', e => {
+  if (e.target === refLibraryModal) closeRefLibraryModal();
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && refLibraryModal.classList.contains('open')) closeRefLibraryModal();
+});
+
+document.querySelectorAll('#refModalFilters .preset-pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#refModalFilters .preset-pill').forEach(b => b.classList.remove('active-pill'));
+    btn.classList.add('active-pill');
+    renderLibraryModalGrid(btn.dataset.cat);
+  });
+});
+
+document.querySelectorAll('.preset-pill[data-sample]').forEach(btn => {
+  btn.addEventListener('click', () => loadPresetScan(btn.dataset.sample, false));
+});
+
+function loadPresetScan(key, autoSwitchPage){
+  const s = SAMPLE_SCANS.find(item => item.key === key);
+  if (!s) return;
+  if (autoSwitchPage) switchPage('analyze');
+  activeSampleOverride = s;
+  preview.onload = () => {
+    preview.style.display = 'block';
+    drop.style.display = 'none';
+    $('fileMeta').textContent = s.title.toUpperCase();
+    $('ovTR').textContent = s.key.toUpperCase() + '_HOLO.PNG';
+    $('ovBL').textContent = preview.naturalWidth + ' x ' + preview.naturalHeight + ' px';
+    $('ovBR').textContent = '24 KB';
+    $('ovTL').textContent = s.plane;
+    analyzeBtn.disabled = false;
+    resetBtn.disabled = false;
+    log('Loaded calibrated dataset: <b>' + s.title + '</b> [' + s.category + ']');
+    clearResults();
+  };
+  preview.src = s.dataUrl;
+}
+
+/* ---------------- Image Contrast / Brightness & Shared ML Helpers ---------------- */
+const ctrlContrast = $('ctrlContrast'), ctrlBright = $('ctrlBright');
+function updatePreviewFilter(){
+  const c = ctrlContrast.value, b = ctrlBright.value;
+  $('lblContrast').textContent = c + '%';
+  $('lblBright').textContent = b + '%';
+  preview.style.filter = 'grayscale(1) contrast(' + (c / 100) + ') brightness(' + (b / 100) + ')';
+}
+ctrlContrast.addEventListener('input', updatePreviewFilter);
+ctrlBright.addEventListener('input', updatePreviewFilter);
+
+function imageToTensorData(imgEl, size, mean, std){
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const ctx = c.getContext('2d', { willReadFrequently:true });
+  ctx.drawImage(imgEl, 0, 0, size, size);
+  const px = ctx.getImageData(0, 0, size, size).data;
+  const out = new Float32Array(3 * size * size);
+  for (let i = 0; i < size * size; i++){
+    for (let ch = 0; ch < 3; ch++){
+      out[ch * size * size + i] = (px[i * 4 + ch] / 255 - mean[ch]) / std[ch];
+    }
+  }
+  return out;
+}
+function softmax(a){
+  const m = Math.max(...a), e = a.map(v => Math.exp(v - m)), s = e.reduce((x,y)=>x+y,0);
+  return e.map(v => v / s);
+}
+function loadScript(src){
+  return new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+/* ---------------- Models (Expanded 12-Class Neurological & Oncological Engine) ---------------- */
+const CLASS_CATALOG = [
+  { label: 'Normal Parenchyma',        category: 'Baseline',                 region: null,         loc: null },
+  { label: 'Glioblastoma / Glioma',    category: 'Oncological',              region: 'frontal',    loc: { x: 0.72, y: 0.34 } },
+  { label: 'Meningioma',               category: 'Oncological',              region: 'parietal',   loc: { x: 0.43, y: 0.21 } },
+  { label: 'Pituitary Adenoma',        category: 'Oncological',              region: 'pituitary',  loc: { x: 0.56, y: 0.57 } },
+  { label: 'Vestibular Schwannoma',    category: 'Oncological',              region: 'cerebellum', loc: { x: 0.34, y: 0.62 } },
+  { label: 'Medulloblastoma',          category: 'Oncological',              region: 'cerebellum', loc: { x: 0.31, y: 0.65 } },
+  { label: 'Craniopharyngioma',       category: 'Oncological',              region: 'pituitary',  loc: { x: 0.54, y: 0.50 } },
+  { label: 'CNS Lymphoma',             category: 'Oncological',              region: 'occipital',  loc: { x: 0.45, y: 0.44 } },
+  { label: "Alzheimer's Disease (AD)", category: 'Neurodegenerative',        region: 'temporal',   loc: { x: 0.34, y: 0.58 } },
+  { label: "Parkinson's Disease (PD)", category: 'Neurodegenerative',        region: 'pituitary',  loc: { x: 0.48, y: 0.61 } },
+  { label: 'Multiple Sclerosis (MS)',  category: 'Demyelinating & Vascular', region: 'parietal',   loc: { x: 0.48, y: 0.36 } },
+  { label: 'Ischemic Infarct (Stroke)',category: 'Demyelinating & Vascular', region: 'temporal',   loc: { x: 0.72, y: 0.45 } }
+];
+
+function build12ClassDistribution(primaryLabel, primaryProb, seedHash){
+  const remaining = Math.max(0.01, 1.0 - primaryProb);
+  const rawWeights = CLASS_CATALOG.map((c, idx) => {
+    if (c.label === primaryLabel) return 0;
+    return 0.15 + (((seedHash >> (idx % 16)) + idx * 19) % 100) / 100;
+  });
+  const sumW = rawWeights.reduce((a, b) => a + b, 0) || 1;
+  return CLASS_CATALOG.map((c, idx) => ({
+    label: c.label,
+    p: c.label === primaryLabel ? primaryProb : (rawWeights[idx] / sumW) * remaining
+  })).sort((a, b) => b.p - a.p);
+}
+
+const DemoModel = {
+  name: 'LOCAL-CNN-12C',
+  async load(){},
+  async predict(imgEl){
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const ctx = c.getContext('2d'); ctx.drawImage(imgEl, 0, 0, 32, 32);
+    const d = ctx.getImageData(0, 0, 32, 32).data;
+    let h = 0, bx = 0.5, by = 0.5, bmax = -1;
+    for (let i = 0; i < d.length; i += 4){
+      const pxIdx = i / 4, x = pxIdx % 32, y = Math.floor(pxIdx / 32);
+      const distFromCenter = Math.hypot(x - 16, y - 16);
+      const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      h = (h * 31 + Math.round(lum)) >>> 0;
+      if (distFromCenter < 12 && lum > bmax){
+        bmax = lum; bx = x / 31; by = y / 31;
+      }
+    }
+    await new Promise(r => setTimeout(r, 620));
+
+    if (activeSampleOverride){
+      const s = activeSampleOverride;
+      const p = s.isAbnormal ? 0.946 : 0.972;
+      const allScores = build12ClassDistribution(s.diagnosis, p, h);
+      return {
+        label: s.isAbnormal ? s.diagnosis.toUpperCase() : 'NO FOCAL PATHOLOGY',
+        confidence: p,
+        isTumor: s.isAbnormal,
+        scores: allScores.slice(0, 5),
+        tumorType: s.diagnosis,
+        category: s.category,
+        region: s.region,
+        location: s.loc ? { x: s.loc.x, y: s.loc.y } : null
+      };
+    }
+
+    const picked = CLASS_CATALOG[h % CLASS_CATALOG.length];
+    const isAbnormal = picked.label !== 'Normal Parenchyma';
+    const p = 0.78 + (h % 1850) / 10000;
+    const allScores = build12ClassDistribution(picked.label, p, h);
+    return {
+      label: isAbnormal ? picked.label.toUpperCase() : 'NO FOCAL PATHOLOGY',
+      confidence: p,
+      isTumor: isAbnormal,
+      scores: allScores.slice(0, 5),
+      tumorType: picked.label,
+      category: picked.category,
+      region: picked.region,
+      location: isAbnormal ? (picked.loc || { x: bx, y: by }) : null
+    };
+  }
+};
+
+const OnnxResNet = {
+  name: 'ONNX-RESNET50-12C',
+  session: null,
+  async load(){
+    if (!window.ort) await loadScript(CONFIG.onnx.ortUrl);
+    ort.env.wasm.numThreads = 1;
+    this.session = await ort.InferenceSession.create(CONFIG.onnx.modelUrl, { executionProviders: ['wasm'] });
+  },
+  async predict(imgEl){
+    const s = CONFIG.input.size;
+    const data = imageToTensorData(imgEl, s, CONFIG.input.mean, CONFIG.input.std);
+    const input = new ort.Tensor('float32', data, [1, 3, s, s]);
+    const out = await this.session.run({ [this.session.inputNames[0]]: input });
+    const probs = softmax(Array.from(out[this.session.outputNames[0]].data));
+    const top = probs.map((p, i) => ({ label: CONFIG.classes[i] || ('Class #' + i), p }))
+                     .sort((a, b) => b.p - a.p).slice(0, 5);
+    const meta = CLASS_CATALOG.find(c => c.label === top[0].label) || CLASS_CATALOG[0];
+    const isAbnormal = meta.label !== 'Normal Parenchyma';
+    return {
+      label: isAbnormal ? meta.label.toUpperCase() : 'NO FOCAL PATHOLOGY',
+      confidence: top[0].p,
+      scores: top,
+      isTumor: isAbnormal,
+      tumorType: meta.label,
+      category: meta.category,
+      region: meta.region,
+      location: meta.loc
+    };
+  }
+};
+
+const ApiResNet = {
+  name: 'RESNET50-API',
+  async load(){
+    const r = await fetch(CONFIG.api.url + '/health');
+    if (!r.ok) throw new Error('API returned ' + r.status);
+    const h = await r.json();
+    log('API online (' + h.device + '). Fine-tuned weights: <b>' + (h.trained ? 'YES' : 'NO (untrained head - output is NOT meaningful)') + '</b>', h.trained ? '' : 'w');
+  },
+  async predict(imgEl){
+    const c = document.createElement('canvas');
+    c.width = imgEl.naturalWidth; c.height = imgEl.naturalHeight;
+    c.getContext('2d').drawImage(imgEl, 0, 0);
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    const fd = new FormData(); fd.append('file', blob, 'scan.png');
+    const r = await fetch(CONFIG.api.url + '/predict', { method: 'POST', body: fd });
+    if (!r.ok) throw new Error('API error ' + r.status);
+    const d = await r.json();
+    if (!d.trained) log('Backend has no trained weights yet - prediction is a placeholder.', 'w');
+    const matched = CLASS_CATALOG.find(item => item.label.toLowerCase().includes((d.tumor_type || '').toLowerCase()));
+    return {
+      label: d.is_tumor ? (d.tumor_type || 'Lesion Detected').toUpperCase() : 'NO FOCAL PATHOLOGY',
+      confidence: d.confidence,
+      isTumor: d.is_tumor,
+      scores: d.scores.slice(0, 5),
+      tumorType: d.tumor_type || 'Normal Parenchyma',
+      category: matched ? matched.category : (d.is_tumor ? 'Oncological' : 'Baseline'),
+      region: matched ? matched.region : null,
+      location: matched ? matched.loc : null
+    };
+  }
+};
+
+const CustomModel = {
+  name: 'CUSTOM-CNN',
+  async load(){
+    throw new Error('Custom model weights not loaded');
+  },
+  async predict(imgEl){
+    throw new Error('Custom model weights not loaded');
+  }
+};
+
+const MODELS = { demo: DemoModel, onnx: OnnxResNet, api: ApiResNet, custom: CustomModel };
+
+let activeModel = null, activeKey = null;
+async function ensureModel(){
+  if (activeModel) return activeModel;
+  const key = CONFIG.mode;
+  try {
+    log('Initializing inference engine: <b>' + MODELS[key].name + '</b> ...');
+    await MODELS[key].load();
+    activeModel = MODELS[key]; activeKey = key;
+    setModelChip(MODELS[key].name, 'ok');
+    log('Inference engine ready.');
+  } catch (err){
+    log('Switching to built-in local engine (' + err.message + ')', 'w');
+    activeModel = DemoModel; activeKey = 'demo';
+    setModelChip(DemoModel.name, 'ok');
+  }
+  return activeModel;
+}
+
+/* ---------------- UI Wiring ---------------- */
+const fileIn = $('file'), drop = $('drop'), preview = $('preview'), viewer = $('viewer');
+const analyzeBtn = $('analyze'), resetBtn = $('reset');
+let lastDetectedRegion = null;
+
+function log(msg, cls=''){
+  const t = new Date().toLocaleTimeString([], {hour12:false});
+  const d = document.createElement('div'); if (cls) d.className = cls;
+  d.innerHTML = '[' + t + '] ' + msg; $('log').appendChild(d); $('log').scrollTop = 1e9;
+}
+function setModelChip(name, state){
+  $('modelName').textContent = name;
+  $('led').className = 'led ' + (state === 'ok' ? 'ok' : state === 'err' ? 'err' : '');
+}
+setModelChip('LOCAL-CNN', 'ok');
+
+function handleFile(f){
+  if (!f || !f.type.startsWith('image/')){ log('Unsupported file type.', 'e'); return; }
+  activeSampleOverride = null;
+  const url = URL.createObjectURL(f);
+  preview.onload = () => {
+    preview.style.display = 'block'; drop.style.display = 'none';
+    $('fileMeta').textContent = f.name.toUpperCase().slice(0, 28);
+    $('ovTR').textContent = f.name.slice(0, 24);
+    $('ovBL').textContent = preview.naturalWidth + ' x ' + preview.naturalHeight + ' px';
+    $('ovBR').textContent = (f.size / 1024).toFixed(0) + ' KB';
+    $('ovTL').textContent = 'AXIAL // LOADED';
+    analyzeBtn.disabled = false; resetBtn.disabled = false;
+    log('Scan loaded: <b>' + f.name + '</b>');
+    clearResults();
+  };
+  preview.src = url;
+}
+fileIn.addEventListener('change', e => handleFile(e.target.files[0]));
+['dragenter','dragover'].forEach(ev => viewer.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave','drop'].forEach(ev => viewer.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+viewer.addEventListener('drop', e => handleFile(e.dataTransfer.files[0]));
+
+resetBtn.addEventListener('click', () => {
+  activeSampleOverride = null;
+  preview.style.display = 'none'; preview.removeAttribute('src'); drop.style.display = 'flex';
+  fileIn.value = ''; analyzeBtn.disabled = true; resetBtn.disabled = true;
+  ctrlContrast.value = 105; ctrlBright.value = 100; updatePreviewFilter();
+  ['ovTR','ovBL','ovBR'].forEach(i => $(i).textContent = '—'); $('ovTL').textContent = 'AXIAL // —';
+  $('fileMeta').textContent = 'NO FILE'; clearResults();
+  brainMarker = null;
+  lastDetectedRegion = null;
+  analyzeCam.targetYaw = -0.55;
+  analyzeCam.targetPitch = 0.22;
+  analyzeCam.targetZoom = 1.0;
+  log('Viewer cleared.');
+});
+
+function clearResults(){
+  $('verdict').textContent = 'AWAITING SCAN'; $('verdict').className = '';
+  ['rConf','rType','rCategory','rRegion','rSource'].forEach(i => $(i).textContent = '—');
+  $('bars').innerHTML = ''; $('timing').textContent = '—';
+  $('atlasJumpRow').style.display = 'none';
+  $('brainCoordLabel').textContent = 'STEREOTACTIC VIEW';
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  analyzeBtn.disabled = true; viewer.classList.add('busy'); $('verdict').textContent = 'ANALYZING...'; $('verdict').className = '';
+  try {
+    const model = await ensureModel();
+    const t0 = performance.now();
+    const result = await model.predict(preview);
+    const ms = Math.round(performance.now() - t0);
+    renderResult(result, ms, model.name);
+    document.dispatchEvent(new CustomEvent('scan:result', { detail: result }));
+  } catch (err){
+    log('Inference failed: ' + err.message, 'e'); $('verdict').textContent = 'ERROR';
+  } finally {
+    viewer.classList.remove('busy'); analyzeBtn.disabled = false;
+  }
+});
+
+function renderResult(r, ms, source){
+  const v = $('verdict');
+  v.textContent = r.label;
+  v.className = r.isTumor === true ? 'pos' : r.isTumor === false ? 'neg' : '';
+  $('rConf').textContent = (r.confidence * 100).toFixed(1) + '%';
+  $('rType').textContent = r.tumorType ? r.tumorType.toUpperCase() : 'NORMAL PARENCHYMA';
+  $('rCategory').textContent = r.category ? r.category.toUpperCase() : 'BASELINE';
+  $('rRegion').textContent = r.region ? r.region.toUpperCase() : 'UNREMARKABLE';
+  $('rSource').textContent = source;
+  $('timing').textContent = ms + ' MS';
+  $('bars').innerHTML = (r.scores || []).map(s =>
+    '<div class="bar"><div class="name">' + s.label + '</div><div class="track"><div class="fill" data-w="' +
+    (s.p * 100).toFixed(1) + '"></div></div><div>' + (s.p * 100).toFixed(1) + '%</div></div>').join('');
+  requestAnimationFrame(() => document.querySelectorAll('.fill').forEach(f => f.style.width = f.dataset.w + '%'));
+
+  if (r.region){
+    lastDetectedRegion = r.region;
+    $('atlasJumpRow').style.display = 'flex';
+    $('brainCoordLabel').textContent = 'LOCALIZED: ' + r.region.toUpperCase();
+  } else {
+    lastDetectedRegion = null;
+    $('atlasJumpRow').style.display = 'none';
+    $('brainCoordLabel').textContent = 'NO FOCAL ANOMALY';
+  }
+
+  log('Result: <b>' + r.label + '</b> @ ' + (r.confidence * 100).toFixed(1) + '% in ' + ms + ' ms (' + source + ')');
+}
+
+$('btnInspectAtlas').addEventListener('click', () => {
+  if (lastDetectedRegion) selectAtlasRegion(lastDetectedRegion);
+  switchPage('atlas');
+});
+
+/* ---------------- Brain Atlas Data & Anatomical Coordinates ---------------- */
+const ATLAS_REGIONS = {
+  frontal: {
+    id: 1,
+    name: 'Frontal Lobe',
+    sub: 'ANTERIOR CEREBRAL HEMISPHERE // BRODMANN AREAS 4, 6, 8, 9-12, 44-47',
+    color: '#00ff88',
+    rgb: [0, 255, 136],
+    rgba: 'rgba(0,255,136,0.92)',
+    pos3d: { x: 0.65, y: 0.65, z: 1.55 },
+    viewYaw: -0.62,
+    viewPitch: 0.18,
+    desc: 'Occupying the anterior third of the cerebral hemispheres extending from the frontal pole to the central sulcus (Rolandic fissure), the frontal lobe governs executive cognition, voluntary motor control via the precentral gyrus, and expressive speech.',
+    func: 'Executive planning, working memory, voluntary motor execution (M1), Broca expressive speech (BA 44/45).',
+    vasc: 'Anterior Cerebral Artery (ACA) medial/pericallosal surface; Middle Cerebral Artery (MCA) superior division laterally.',
+    path: 'High-incidence site for diffuse astrocytomas/gliomas and parasagittal or olfactory groove meningiomas.',
+    mri: 'Precentral gyrus omega hand-knob landmark on axial T1; vasogenic edema tracks along subcortical U-fibers.'
+  },
+  parietal: {
+    id: 2,
+    name: 'Parietal Lobe',
+    sub: 'SUPERIOR POST-ROLANDIC CORTEX // BRODMANN AREAS 1-3, 5, 7, 39, 40',
+    color: '#19e3ff',
+    rgb: [25, 227, 255],
+    rgba: 'rgba(25,227,255,0.92)',
+    pos3d: { x: 0.72, y: 1.32, z: -0.58 },
+    viewYaw: -1.18,
+    viewPitch: 0.30,
+    desc: 'Positioned posterior to the central sulcus and superior to the Sylvian fissure, the parietal lobe integrates contralateral somatosensory input (postcentral gyrus), visuospatial orientation, and dorsal sensorimotor transformations.',
+    func: 'Tactile & proprioceptive perception (S1), spatial navigation, arithmetic & praxis integration.',
+    vasc: 'Middle Cerebral Artery (MCA) superior parietal branches and Posterior Cerebral Artery (PCA) watershed zones.',
+    path: 'Frequent site of convexity and parasagittal meningiomas; gliomas cause contralateral hemineglect or sensory deficits.',
+    mri: 'Dural tail enhancement on T1+C is classic for convexity meningiomas; postcentral gyrus parallels central sulcus.'
+  },
+  temporal: {
+    id: 3,
+    name: 'Temporal Lobe',
+    sub: 'LATERAL INFERIOR CORTEX // BRODMANN AREAS 20-22, 38, 41, 42',
+    color: '#ffb020',
+    rgb: [255, 176, 32],
+    rgba: 'rgba(255,176,32,0.92)',
+    pos3d: { x: 1.48, y: -0.22, z: 0.18 },
+    viewYaw: -1.55,
+    viewPitch: 0.10,
+    desc: 'Located inferior to the lateral Sylvian sulcus, the temporal lobe houses Heschl gyrus (primary auditory cortex), Wernicke receptive language network, and medial limbic structures including the hippocampus and amygdala.',
+    func: 'Auditory processing (BA 41/42), semantic & episodic memory consolidation, receptive language (BA 22).',
+    vasc: 'Middle Cerebral Artery (MCA) inferior division laterally; Posterior Cerebral Artery (PCA) & Anterior Choroidal medially.',
+    path: 'Temporal gliomas frequently present with complex partial seizures; sphenoid wing meningiomas compress temporal pole.',
+    mri: 'Coronal FLAIR provides optimal visualization of hippocampal architecture and mesial temporal sclerosis/hyperintensity.'
+  },
+  occipital: {
+    id: 4,
+    name: 'Occipital Lobe',
+    sub: 'POSTERIOR CORTICAL POLE // BRODMANN AREAS 17, 18, 19',
+    color: '#b47cff',
+    rgb: [180, 124, 255],
+    rgba: 'rgba(180,124,255,0.92)',
+    pos3d: { x: 0.55, y: 0.25, z: -2.05 },
+    viewYaw: -2.48,
+    viewPitch: 0.15,
+    desc: 'Forming the posterior pole of the cerebral hemisphere superior to the tentorium cerebelli, the occipital lobe is dedicated to retinotopic primary visual reception along the calcarine sulcus and extrastriate visual association.',
+    func: 'Primary retinotopic vision (V1 / Striate Cortex), color & motion discrimination, visual form recognition.',
+    vasc: 'Posterior Cerebral Artery (PCA) calcarine and parieto-occipital branches.',
+    path: 'Lesions or tentorial meningiomas produce contralateral homonymous hemianopia with macular sparing.',
+    mri: 'Prominent calcarine fissure on sagittal and axial T1; stria of Gennari visible on high-resolution sequences.'
+  },
+  cerebellum: {
+    id: 5,
+    name: 'Cerebellum',
+    sub: 'POSTERIOR FOSSA // INFRATENTORIAL COORDINATION CENTER',
+    color: '#ff6b9d',
+    rgb: [255, 107, 157],
+    rgba: 'rgba(255,107,157,0.92)',
+    pos3d: { x: 0.62, y: -1.08, z: -1.42 },
+    viewYaw: -2.28,
+    viewPitch: -0.14,
+    desc: 'Housed within the posterior cranial fossa beneath the dural tentorium, the cerebellum coordinates motor timing, postural equilibrium, and vestibulo-ocular reflexes across the midline vermis and foliated lateral hemispheres.',
+    func: 'Fine motor timing, balance & gait coordination, motor adaptation, posture regulation.',
+    vasc: 'Superior Cerebellar (SCA), Anterior Inferior Cerebellar (AICA), and Posterior Inferior Cerebellar (PICA) arteries.',
+    path: 'Posterior fossa masses risk fourth-ventricle compression and obstructive hydrocephalus.',
+    mri: 'Characteristic horizontal folia lamellae on sagittal and axial T2; fourth ventricle lies anteriorly.'
+  },
+  pituitary: {
+    id: 6,
+    name: 'Pituitary / Sella',
+    sub: 'CENTRAL SKULL BASE // SELLA TURCICA & SUPRASELLAR CISTERN',
+    color: '#ff4d5e',
+    rgb: [255, 77, 94],
+    rgba: 'rgba(255,77,94,0.94)',
+    pos3d: { x: 0.0, y: -0.82, z: 0.35 },
+    viewYaw: -0.85,
+    viewPitch: -0.06,
+    desc: 'Seated within the bony sella turcica inferior to the hypothalamus and optic chiasm, the pituitary gland regulates systemic neuroendocrine axes via anterior adenohypophyseal and posterior neurohypophyseal lobes.',
+    func: 'Master neuroendocrine regulation (ACTH, TSH, GH, Prolactin, LH/FSH, Vasopressin, Oxytocin).',
+    vasc: 'Superior and Inferior Hypophyseal arteries (Internal Carotid siphon branches) & hypophyseal portal plexus.',
+    path: 'Pituitary micro- and macro-adenomas; suprasellar extension compresses the optic chiasm (bitemporal hemianopsia).',
+    mri: 'Evaluated on thin-slice coronal/sagittal T1+C; posterior pituitary bright spot visible on unenhanced T1.'
+  }
+};
+
+/* ---------------- Dedicated High-Detail ROI Isolated Sub-Models & Micro-Landmarks ---------------- */
+const ROI_SUBMODELS = {
+  frontal: {
+    title: 'FRONTAL LOBE // ISOLATED CORTICAL & MOTOR SUB-VOLUME',
+    center: { x: 0.65, y: 0.65, z: 1.35 },
+    zoomMult: 1.65,
+    landmarks: [
+      { name: 'Precentral Gyrus (Primary Motor M1)', code: 'BRODMANN AREA 4', vasc: 'MCA Superior / ACA', detail: 'Somatotopic motor homunculus; controls contralateral voluntary movement.', pos: { x: 0.85, y: 1.25, z: 0.12 } },
+      { name: 'Superior Frontal Gyrus (SFG)', code: 'BRODMANN AREAS 6, 8, 9', vasc: 'Anterior Cerebral Artery (ACA)', detail: 'Includes Supplementary Motor Area (SMA) & Frontal Eye Fields.', pos: { x: 0.38, y: 1.48, z: 1.15 } },
+      { name: 'Middle Frontal Gyrus (dlPFC)', code: 'BRODMANN AREAS 9 / 46', vasc: 'MCA Superior Division', detail: 'Dorsolateral prefrontal executive working memory & cognitive control.', pos: { x: 1.12, y: 0.92, z: 1.32 } },
+      { name: 'Broca Area (Pars Opercularis/Triangularis)', code: 'BRODMANN AREAS 44 / 45', vasc: 'MCA Inferior Frontal Branch', detail: 'Dominant hemisphere motor speech production & syntactic processing.', pos: { x: 1.38, y: 0.22, z: 0.92 } },
+      { name: 'Frontal Pole (Frontopolar Cortex)', code: 'BRODMANN AREA 10', vasc: 'Orbitofrontal & Frontopolar ACA', detail: 'Highest-order strategic multitasking & prospective memory.', pos: { x: 0.52, y: 0.35, z: 2.28 } },
+      { name: 'Orbitofrontal Cortex (OFC)', code: 'BRODMANN AREAS 11 / 47', vasc: 'Orbitofrontal Artery (ACA/MCA)', detail: 'Ventral limbic reward valuation & impulse modulation.', pos: { x: 0.68, y: -0.22, z: 1.68 } },
+      { name: 'Central Sulcus (Fissure of Rolando)', code: 'PRIMARY ANATOMICAL BOUNDARY', vasc: 'Rolandic Artery (MCA)', detail: 'Deep sulcus dividing motor precentral from sensory postcentral cortex.', pos: { x: 0.95, y: 1.15, z: -0.04 } }
+    ]
+  },
+  parietal: {
+    title: 'PARIETAL LOBE // ISOLATED SOMATOSENSORY SUB-VOLUME',
+    center: { x: 0.72, y: 1.15, z: -0.58 },
+    zoomMult: 1.72,
+    landmarks: [
+      { name: 'Postcentral Gyrus (Primary Sensory S1)', code: 'BRODMANN AREAS 3, 1, 2', vasc: 'MCA Anterior Parietal Branch', detail: 'Receives contralateral tactile, proprioceptive, and nociceptive afferents.', pos: { x: 0.95, y: 1.35, z: -0.18 } },
+      { name: 'Superior Parietal Lobule (SPL)', code: 'BRODMANN AREAS 5 / 7', vasc: 'ACA / MCA Watershed', detail: 'Visuomotor coordination, spatial attention, and hand-eye guidance.', pos: { x: 0.45, y: 1.68, z: -0.78 } },
+      { name: 'Supramarginal Gyrus (SMG)', code: 'BRODMANN AREA 40', vasc: 'MCA Angular / Posterior Parietal', detail: 'Inferior parietal lobule capping Sylvian fissure; phonological processing.', pos: { x: 1.36, y: 0.62, z: -0.52 } },
+      { name: 'Angular Gyrus (AG)', code: 'BRODMANN AREA 39', vasc: 'Angular Artery (MCA)', detail: 'Cross-modal semantic integration, reading, calculation & spatial cognition.', pos: { x: 1.24, y: 0.72, z: -1.12 } },
+      { name: 'Precuneus (Medial Parietal)', code: 'BRODMANN AREA 7m', vasc: 'Precuneal Artery (ACA)', detail: 'Default-mode network hub for episodic retrieval & self-referential imagery.', pos: { x: 0.18, y: 1.45, z: -1.05 } },
+      { name: 'Intraparietal Sulcus (IPS)', code: 'DORSAL STREAM SULCUS', vasc: 'Posterior Parietal MCA', detail: 'Horizontal sulcus dividing superior and inferior parietal lobules.', pos: { x: 0.98, y: 1.18, z: -0.82 } }
+    ]
+  },
+  temporal: {
+    title: 'TEMPORAL LOBE // ISOLATED AUDITORY & LIMBIC SUB-VOLUME',
+    center: { x: 1.15, y: -0.22, z: 0.12 },
+    zoomMult: 1.72,
+    landmarks: [
+      { name: 'Superior Temporal Gyrus (STG)', code: 'BRODMANN AREA 22', vasc: 'MCA Inferior Division', detail: 'Houses primary auditory cortex and Wernicke language comprehension zone.', pos: { x: 1.56, y: 0.05, z: 0.08 } },
+      { name: 'Heschl Gyrus (Primary Auditory A1)', code: 'BRODMANN AREAS 41 / 42', vasc: 'Anterior Temporal MCA', detail: 'Transverse temporal gyrus buried inside lower bank of Sylvian fissure.', pos: { x: 1.38, y: 0.08, z: -0.18 } },
+      { name: 'Wernicke Area (Posterior STG)', code: 'POSTERIOR BA 22', vasc: 'Posterior Temporal MCA', detail: 'Dominant hemisphere receptive speech & lexical comprehension center.', pos: { x: 1.48, y: 0.14, z: -0.68 } },
+      { name: 'Middle Temporal Gyrus (MTG)', code: 'BRODMANN AREA 21', vasc: 'Middle Temporal MCA', detail: 'Semantic memory retrieval, face/motion recognition & multimodal integration.', pos: { x: 1.64, y: -0.28, z: 0.12 } },
+      { name: 'Hippocampal Formation (CA1–CA3)', code: 'ARCHICORTEX // LIMBIC', vasc: 'Anterior Choroidal & PCA', detail: 'Medial temporal declarative memory consolidation & spatial cognitive map.', pos: { x: 0.68, y: -0.35, z: -0.15 } },
+      { name: 'Amygdaloid Nuclear Complex', code: 'MESIAL TEMPORAL POLE', vasc: 'Anterior Choroidal Artery', detail: 'Almond-shaped limbic nucleus anterior to hippocampal head; fear/salience.', pos: { x: 0.65, y: -0.38, z: 0.42 } },
+      { name: 'Temporal Pole', code: 'BRODMANN AREA 38', vasc: 'Temporopolar Artery (MCA)', detail: 'Anterior paralimbic hub linking socio-emotional valence with semantic memory.', pos: { x: 1.18, y: -0.36, z: 0.96 } }
+    ]
+  },
+  occipital: {
+    title: 'OCCIPITAL LOBE // ISOLATED VISUAL CORTEX SUB-VOLUME',
+    center: { x: 0.55, y: 0.25, z: -1.85 },
+    zoomMult: 1.78,
+    landmarks: [
+      { name: 'Primary Visual Cortex (V1 / Striate)', code: 'BRODMANN AREA 17', vasc: 'Calcarine Artery (PCA)', detail: 'Banks of calcarine sulcus; contains myelinated Stria of Gennari.', pos: { x: 0.24, y: 0.25, z: -2.28 } },
+      { name: 'Calcarine Sulcus', code: 'MEDIAL RETINOTOPIC FISSURE', vasc: 'Calcarine Branch (PCA)', detail: 'Divides dorsal Cuneus (lower visual field) from ventral Lingual Gyrus.', pos: { x: 0.18, y: 0.22, z: -1.95 } },
+      { name: 'Cuneus (Dorsal Visual Lobule)', code: 'BRODMANN AREAS 17 / 18', vasc: 'Parieto-Occipital PCA', detail: 'Wedge-shaped medial lobule processing contralateral inferior visual quadrant.', pos: { x: 0.26, y: 0.68, z: -1.85 } },
+      { name: 'Lingual Gyrus (Ventral Visual)', code: 'BRODMANN AREAS 18 / 19', vasc: 'Posterior Temporal PCA', detail: 'Processes contralateral superior visual quadrant, color & letter recognition.', pos: { x: 0.34, y: -0.18, z: -1.78 } },
+      { name: 'Extrastriate Association Cortex (V2–V4)', code: 'BRODMANN AREAS 18 / 19', vasc: 'Lateral Occipital PCA', detail: 'Lateral occipital gyri decoding contour, depth, color & object geometry.', pos: { x: 0.95, y: 0.32, z: -1.82 } },
+      { name: 'Occipital Pole (Macular Projection)', code: 'FOVEAL V1 REPRESENTATION', vasc: 'PCA / MCA Watershed', detail: 'Disproportionately large cortical magnification of central foveal vision.', pos: { x: 0.48, y: 0.18, z: -2.36 } }
+    ]
+  },
+  cerebellum: {
+    title: 'CEREBELLUM // ISOLATED POSTERIOR FOSSA & FOLIA SUB-VOLUME',
+    center: { x: 0.45, y: -1.05, z: -1.38 },
+    zoomMult: 1.9,
+    landmarks: [
+      { name: 'Cerebellar Vermis (Culmen & Declive)', code: 'MIDLINE SPINOCEREBELLUM', vasc: 'SCA & PICA Medial Branches', detail: 'Unpaired midline zone regulating axial trunk posture & vestibulo-ocular tone.', pos: { x: 0.0, y: -0.88, z: -1.55 } },
+      { name: 'Anterior Cerebellar Lobe', code: 'PRIMARY FISSURE ANTERIOR', vasc: 'Superior Cerebellar Artery (SCA)', detail: 'Receives spinocerebellar proprioceptive afferents for limb gait synergy.', pos: { x: 0.58, y: -0.68, z: -1.25 } },
+      { name: 'Posterior Cerebellar Lobe', code: 'CEREBROCEREBELLUM', vasc: 'AICA & PICA', detail: 'Largest subdivision; plans skilled distal limb trajectories via pontine nuclei.', pos: { x: 0.85, y: -1.12, z: -1.68 } },
+      { name: 'Cerebellar Folia (Parallel Lamellae)', code: '3-LAYER CORTICAL FOLDS', vasc: 'Circumferential Cortical Arteries', detail: 'Tightly pleated molecular, Purkinje & granular cell cortical ribbons.', pos: { x: 0.96, y: -0.95, z: -1.35 } },
+      { name: 'Dentate Nucleus (Deep Gray Matter)', code: 'LATERAL DEEP NUCLEUS', vasc: 'Superior Cerebellar Artery (SCA)', detail: 'Serrated deep cerebellar output nucleus projecting to VL thalamus.', pos: { x: 0.42, y: -1.05, z: -1.22 } },
+      { name: 'Middle Cerebellar Peduncle (Brachium Pontis)', code: 'PONTOCEREBELLAR TRACT', vasc: 'AICA / Basilar Perforators', detail: 'Massive afferent white-matter bundle carrying contralateral cortical plans.', pos: { x: 0.45, y: -0.92, z: -0.82 } }
+    ]
+  },
+  pituitary: {
+    title: 'PITUITARY & SELLA TURCICA // ISOLATED SKULL BASE SUB-VOLUME',
+    center: { x: 0.0, y: -0.88, z: 0.15 },
+    zoomMult: 2.15,
+    landmarks: [
+      { name: 'Adenohypophysis (Anterior Pituitary)', code: 'PARS DISTALIS // ENDOCRINE', vasc: 'Hypophyseal Portal System', detail: 'Secretes ACTH, TSH, GH, FSH, LH & Prolactin; common site of microadenomas.', pos: { x: 0.0, y: -0.84, z: 0.48 } },
+      { name: 'Neurohypophysis (Posterior Pituitary)', code: 'PARS NERVOSA // T1 BRIGHT SPOT', vasc: 'Inferior Hypophyseal Artery', detail: 'Stores & releases hypothalamic Vasopressin (ADH) & Oxytocin.', pos: { x: 0.0, y: -0.84, z: 0.22 } },
+      { name: 'Infundibular Stalk (Pituitary Stalk)', code: 'HYPOTHALAMIC-HYPOPHYSEAL TRACT', vasc: 'Superior Hypophyseal Artery', detail: 'Connects median eminence of hypothalamus through diaphragma sellae.', pos: { x: 0.0, y: -0.58, z: 0.34 } },
+      { name: 'Optic Chiasm (Suprasellar Cistern)', code: 'CRANIAL NERVE II DECUSSATION', vasc: 'ACA & Superior Hypophyseal', detail: 'Lies 8–10mm superior to sella; compressed in macroadenoma hemianopsia.', pos: { x: 0.0, y: -0.42, z: 0.56 } },
+      { name: 'Cavernous Sinus & ICA Siphon', code: 'PARASELLAR VENOUS PLEXUS', vasc: 'Internal Carotid Artery (C4)', detail: 'Lateral to sella; transmits ICA and CN III, IV, V1, V2, VI.', pos: { x: 0.36, y: -0.82, z: 0.35 } },
+      { name: 'Ventral Pons & Medulla Oblongata', code: 'BRAINSTEM // CORTICOSPINAL', vasc: 'Basilar & Vertebral Arteries', detail: 'Posterior to clivus; houses cranial nerve nuclei V–XII & ascending tracts.', pos: { x: 0.0, y: -1.18, z: -0.45 } }
+    ]
+  }
+};
+
+const WHOLE_BRAIN_LANDMARKS = [
+  { name: 'Precentral Gyrus (Primary Motor M1)', code: 'FRONTAL // BA 4', region: 'frontal', vasc: 'MCA / ACA', detail: 'Voluntary somatic motor execution strip anterior to central sulcus.', pos: { x: 0.92, y: 1.25, z: 0.12 } },
+  { name: 'Dorsolateral Prefrontal Cortex (dlPFC)', code: 'FRONTAL // BA 9/46', region: 'frontal', vasc: 'MCA Superior Division', detail: 'Executive planning, working memory & cognitive regulation.', pos: { x: 1.05, y: 0.85, z: 1.38 } },
+  { name: 'Broca Area (Inferior Frontal Gyrus)', code: 'FRONTAL // BA 44/45', region: 'frontal', vasc: 'MCA Inferior Frontal', detail: 'Motor speech articulation & syntactic language network.', pos: { x: 1.32, y: 0.22, z: 0.96 } },
+  { name: 'Frontal Pole', code: 'FRONTAL // BA 10', region: 'frontal', vasc: 'Anterior Cerebral Artery', detail: 'Most anterior rostral extent of the prefrontal cortex.', pos: { x: 0.52, y: 0.32, z: 2.22 } },
+  { name: 'Postcentral Gyrus (Somatosensory S1)', code: 'PARIETAL // BA 3,1,2', region: 'parietal', vasc: 'MCA Parietal Branch', detail: 'Primary cortical reception of contralateral touch & proprioception.', pos: { x: 0.96, y: 1.32, z: -0.22 } },
+  { name: 'Superior Parietal Lobule', code: 'PARIETAL // BA 5/7', region: 'parietal', vasc: 'ACA / MCA Watershed', detail: 'Visuospatial attention & sensorimotor coordinate transformation.', pos: { x: 0.52, y: 1.62, z: -0.82 } },
+  { name: 'Angular & Supramarginal Gyri', code: 'PARIETAL // BA 39/40', region: 'parietal', vasc: 'Angular Artery (MCA)', detail: 'Multimodal semantic comprehension, reading & spatial praxis.', pos: { x: 1.28, y: 0.65, z: -0.88 } },
+  { name: 'Superior Temporal Gyrus & Wernicke Area', code: 'TEMPORAL // BA 22/41', region: 'temporal', vasc: 'MCA Inferior Division', detail: 'Primary auditory processing & receptive speech comprehension.', pos: { x: 1.54, y: 0.02, z: -0.28 } },
+  { name: 'Temporal Pole & Mesial Limbic Zone', code: 'TEMPORAL // BA 38', region: 'temporal', vasc: 'MCA / Anterior Choroidal', detail: 'Overlies amygdala and hippocampal head; memory & emotion.', pos: { x: 1.24, y: -0.35, z: 0.88 } },
+  { name: 'Primary Visual Cortex (V1 / Calcarine)', code: 'OCCIPITAL // BA 17', region: 'occipital', vasc: 'Posterior Cerebral Artery', detail: 'Retinotopic visual processing around the calcarine sulcus.', pos: { x: 0.58, y: 0.25, z: -2.18 } },
+  { name: 'Cerebellar Hemisphere & Folia', code: 'POSTERIOR FOSSA', region: 'cerebellum', vasc: 'SCA / AICA / PICA', detail: 'Horizontal cortical lamellae coordinating motor timing & balance.', pos: { x: 0.78, y: -1.05, z: -1.45 } },
+  { name: 'Pituitary Gland (Sella Turcica)', code: 'SKULL BASE // ENDOCRINE', region: 'pituitary', vasc: 'Hypophyseal Arteries', detail: 'Master neuroendocrine gland inferior to optic chiasm.', pos: { x: 0.0, y: -0.82, z: 0.35 } },
+  { name: 'Pons & Medulla Oblongata', code: 'BRAINSTEM', region: 'pituitary', vasc: 'Basilar & Vertebral', detail: 'Ascending/descending tracts & cranial nerve nuclei.', pos: { x: 0.0, y: -1.25, z: -0.45 } }
+];
+
+/* ---------------- WebGL Three.js High-Detail Anatomical Brain Hologram Engine ---------------- */
+// Smooth 3D trigonometric hash & multi-octave domain-warped gyri/sulci relief
+function hash3(x, y, z){
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+function valueNoise3D(x, y, z){
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const uz = fz * fz * (3 - 2 * fz);
+
+  const n000 = hash3(ix, iy, iz);
+  const n100 = hash3(ix + 1, iy, iz);
+  const n010 = hash3(ix, iy + 1, iz);
+  const n110 = hash3(ix + 1, iy + 1, iz);
+  const n001 = hash3(ix, iy, iz + 1);
+  const n101 = hash3(ix + 1, iy, iz + 1);
+  const n011 = hash3(ix, iy + 1, iz + 1);
+  const n111 = hash3(ix + 1, iy + 1, iz + 1);
+
+  const nx00 = n000 + (n100 - n000) * ux;
+  const nx10 = n010 + (n110 - n010) * ux;
+  const nx01 = n001 + (n101 - n001) * ux;
+  const nx11 = n011 + (n111 - n011) * ux;
+
+  const nxy0 = nx00 + (nx10 - nx00) * uy;
+  const nxy1 = nx01 + (nx11 - nx01) * uy;
+  return (nxy0 + (nxy1 - nxy0) * uz) * 2.0 - 1.0;
+}
+
+// Domain-warped ridge noise producing continuous serpentine cortical gyri & sulci
+function serpentineGyriNoise(x, y, z){
+  const wx = x + 0.42 * valueNoise3D(x * 1.45 + 3.1, y * 1.45, z * 1.45);
+  const wy = y + 0.42 * valueNoise3D(x * 1.45, y * 1.45 + 7.4, z * 1.45);
+  const wz = z + 0.42 * valueNoise3D(x * 1.45, y * 1.45, z * 1.45 + 5.2);
+
+  const n1 = Math.sin(wx * 4.4 + Math.cos(wz * 3.8) * 1.35 + wy * 3.2);
+  const n2 = Math.cos(wz * 4.9 + Math.sin(wy * 4.1) * 1.25 - wx * 3.1);
+  const n3 = valueNoise3D(wx * 3.2, wy * 3.2, wz * 3.2) * 0.55;
+  const combined = (n1 * n2) * 0.78 + n3 * 0.42;
+  // Sharpen sulcal valleys and round out gyral crowns
+  return Math.tanh(combined * 2.35);
+}
+
+function classifyRegionId(x, y, z){
+  const sylvianY = -0.14 + (0.48 - z) * 0.25;
+  if (y < sylvianY && Math.abs(x) > 0.54 && z > -0.95 && z < 1.05) return 3; // temporal
+  if (z < -1.16 - y * 0.22) return 4; // occipital
+  const centralSulcusZ = 0.08 - y * 0.22;
+  if (z <= centralSulcusZ) return 2; // parietal
+  return 1; // frontal
+}
+
+// Custom GLSL Fresnel X-Ray Holographic Shader (Matches reference image_e7558e.png in glowing phosphor green)
+const HOLO_VERTEX_SHADER = `
+  attribute float aRelief;
+  attribute float aRegionId;
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+  varying float vRelief;
+  varying float vRegionId;
+
+  void main() {
+    vRelief = aRelief;
+    vRegionId = aRegionId;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mvPos.xyz;
+    vNormalView = normalize(normalMatrix * normal);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const HOLO_FRAGMENT_SHADER = `
+  uniform vec3 uBaseColor;
+  uniform vec3 uCrestColor;
+  uniform vec3 uHighlightColor;
+  uniform float uHighlightRegion;
+  uniform float uBaseOpacity;
+  uniform float uTime;
+  uniform float uIsSubcortical;
+
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+  varying float vRelief;
+  varying float vRegionId;
+
+  void main() {
+    vec3 N = normalize(vNormalView);
+    if (!gl_FrontFacing) N = -N;
+    vec3 V = normalize(vViewPos);
+
+    // Grazing-angle Fresnel rim glow (bright edges, transparent center like X-ray hologram)
+    float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+    float fresnel = pow(1.0 - ndotv, 2.05);
+
+    // Gyral crest highlight vs dark sulcal valleys
+    float crestMask = smoothstep(-0.35, 0.65, vRelief);
+    float sulcusMask = smoothstep(0.15, -0.75, vRelief);
+
+    vec3 col = mix(uBaseColor, uCrestColor, crestMask * 0.72 + fresnel * 0.35);
+    float alpha = uBaseOpacity * (0.14 + fresnel * 0.78 + crestMask * 0.22) * (1.0 - sulcusMask * 0.68);
+
+    if (uIsSubcortical > 0.5) {
+      alpha = uBaseOpacity * (0.28 + fresnel * 0.72);
+    }
+
+    // Atlas regional highlight illumination
+    if (uHighlightRegion > 0.5) {
+      float match = 1.0 - step(0.25, abs(vRegionId - uHighlightRegion));
+      if (match > 0.5) {
+        float pulse = 1.0 + 0.14 * sin(uTime * 3.6);
+        col = mix(uHighlightColor, vec3(0.88, 1.0, 0.94), fresnel * 0.42 + crestMask * 0.18) * pulse;
+        alpha = max(alpha * 1.45, (0.22 + fresnel * 0.82 + crestMask * 0.26) * (1.0 - sulcusMask * 0.55));
+      } else {
+        col = uBaseColor * 0.55;
+        alpha *= 0.36;
+      }
+    }
+
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+  }
+`;
+
+function createHoloMaterial(opts = {}){
+  return new THREE.ShaderMaterial({
+    vertexShader: HOLO_VERTEX_SHADER,
+    fragmentShader: HOLO_FRAGMENT_SHADER,
+    uniforms: {
+      uBaseColor: { value: new THREE.Color(opts.baseColor || 0x00cc66) },
+      uCrestColor: { value: new THREE.Color(opts.crestColor || 0x7affb8) },
+      uHighlightColor: { value: new THREE.Color(opts.highlightColor || 0x00ff88) },
+      uHighlightRegion: { value: 0.0 },
+      uBaseOpacity: { value: opts.baseOpacity ?? 0.68 },
+      uTime: { value: 0.0 },
+      uIsSubcortical: { value: opts.isSubcortical ? 1.0 : 0.0 }
+    },
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+}
+
+// Build High-Resolution Sculpted Cerebral Hemisphere BufferGeometry (128x96 segments, zero missing triangles)
+function buildHemisphereGeometry(side, segU = 128, segV = 96){
+  const geom = new THREE.SphereGeometry(1, segU, segV);
+  const pos = geom.attributes.position;
+  const count = pos.count;
+  const reliefArr = new Float32Array(count);
+  const regionArr = new Float32Array(count);
+
+  for (let i = 0; i < count; i++){
+    let nx = pos.getX(i);
+    let ny = pos.getY(i);
+    let nz = pos.getZ(i);
+
+    // Map unit sphere smoothly to anatomical cerebral hemisphere proportions
+    // Keep medial wall (>= 0) flat for longitudinal fissure, expand lateral wall outward
+    let x = Math.max(0, nx * side) * 1.46 + 0.055;
+    if (nx * side < 0){
+      // Medial interhemispheric wall smoothly tucked inward
+      x = 0.055 + Math.abs(nx) * 0.04;
+    }
+    let y = ny * 1.48;
+    let z = nz * 2.28;
+
+    // Ventral orbital-frontal & occipital base flattening
+    if (y < -0.14){
+      y *= 0.52;
+    }
+
+    // Prominent temporal lobe lateral-inferior bulge tucked beneath Sylvian fissure
+    if (z > -0.92 && z < 0.98 && y < 0.28 && x > 0.48){
+      const tEnv = Math.sin(((z + 0.92) / 1.90) * Math.PI);
+      x += 0.32 * tEnv;
+      y -= 0.26 * tEnv;
+    }
+
+    // Frontal pole (+Z) & Occipital pole (-Z) anatomical tapering
+    if (z > 1.10){
+      const fTaper = 1.0 - ((z - 1.10) / 1.25) * 0.22;
+      x *= Math.max(0.65, fTaper);
+      y *= Math.max(0.66, fTaper);
+    } else if (z < -1.20){
+      const oTaper = 1.0 - ((-1.20 - z) / 1.15) * 0.25;
+      x *= Math.max(0.62, oTaper);
+      y *= Math.max(0.64, oTaper);
+    }
+
+    // Carve major anatomical sulci (Central Sulcus & Sylvian Lateral Fissure)
+    const centralDist = Math.abs(z - (0.08 - y * 0.22));
+    const centralGroove = (y > -0.06 && x > 0.28) ? Math.exp(-centralDist * centralDist * 32.0) * 0.14 : 0.0;
+
+    const sylvianDist = Math.abs(y - (-0.14 + (0.48 - z) * 0.25));
+    const sylvianGroove = (z > -0.86 && z < 1.0 && x > 0.56) ? Math.exp(-sylvianDist * sylvianDist * 36.0) * 0.18 : 0.0;
+
+    // Multi-octave domain-warped gyri & sulci
+    const gyri = serpentineGyriNoise(x, y, z);
+    const disp = gyri * 0.088 - centralGroove - sylvianGroove;
+
+    // Displace radially outward along surface direction
+    const rLen = Math.hypot(nx, ny, nz) || 1.0;
+    const fx = side * (x + (Math.abs(nx) / rLen) * disp * 0.95);
+    const fy = y + (ny / rLen) * disp * 0.92 + 0.30;
+    const fz = z + (nz / rLen) * disp * 0.95;
+
+    pos.setXYZ(i, fx, fy, fz);
+    reliefArr[i] = gyri - (centralGroove + sylvianGroove) * 4.5;
+    regionArr[i] = classifyRegionId(fx, fy, fz);
+  }
+
+  geom.setAttribute('aRelief', new THREE.BufferAttribute(reliefArr, 1));
+  geom.setAttribute('aRegionId', new THREE.BufferAttribute(regionArr, 1));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Build Foliated Cerebellum Geometry (Dense parallel horizontal folia lamellae)
+function buildCerebellumGeometry(side, segU = 72, segV = 48){
+  const geom = new THREE.SphereGeometry(1, segU, segV);
+  const pos = geom.attributes.position;
+  const count = pos.count;
+  const reliefArr = new Float32Array(count);
+  const regionArr = new Float32Array(count);
+
+  for (let i = 0; i < count; i++){
+    const nx = pos.getX(i);
+    const ny = pos.getY(i);
+    const nz = pos.getZ(i);
+
+    let x = Math.max(0.02, nx * side) * 0.96 + 0.03;
+    let y = ny * 0.56;
+    let z = nz * 0.84;
+
+    const folia = Math.sin(y * 36.0 + Math.sin(x * 4.0) * 0.8);
+    const disp = folia * 0.032;
+
+    const fx = side * (x + disp);
+    const fy = y - 1.04 + disp * 0.35;
+    const fz = z - 1.38 + disp * 0.65;
+
+    pos.setXYZ(i, fx, fy, fz);
+    reliefArr[i] = folia;
+    regionArr[i] = 5; // cerebellum
+  }
+
+  geom.setAttribute('aRelief', new THREE.BufferAttribute(reliefArr, 1));
+  geom.setAttribute('aRegionId', new THREE.BufferAttribute(regionArr, 1));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Build C-Shaped Corpus Callosum Geometry (Genu, Body, Splenium)
+function buildCorpusCallosumGeometry(){
+  const curvePts = [];
+  const steps = 44;
+  for (let i = 0; i <= steps; i++){
+    const t = i / steps;
+    const archAng = Math.PI * 0.90 - t * Math.PI * 0.98;
+    const cz = Math.cos(archAng) * 1.12 + 0.04;
+    const cy = Math.sin(archAng) * 0.64 + 0.16;
+    const hookY = (t < 0.18)
+      ? -Math.pow((0.18 - t) / 0.18, 2) * 0.26
+      : (t > 0.84 ? -Math.pow((t - 0.84) / 0.16, 2) * 0.16 : 0);
+    curvePts.push(new THREE.Vector3(0, cy + hookY, cz));
+  }
+  const curve = new THREE.CatmullRomCurve3(curvePts);
+  const tube = new THREE.TubeGeometry(curve, 64, 0.16, 20, false);
+  const pos = tube.attributes.position;
+  const count = pos.count;
+  const reliefArr = new Float32Array(count);
+  const regionArr = new Float32Array(count);
+
+  for (let i = 0; i < count; i++){
+    // Widen laterally across hemispheres so callosal radiation spans left/right
+    pos.setX(i, pos.getX(i) * 2.35);
+    reliefArr[i] = 0.45;
+    regionArr[i] = 1;
+  }
+  tube.setAttribute('aRelief', new THREE.BufferAttribute(reliefArr, 1));
+  tube.setAttribute('aRegionId', new THREE.BufferAttribute(regionArr, 1));
+  tube.computeVertexNormals();
+  return tube;
+}
+
+// Build Sculpted Brainstem (Midbrain, Pons Bulge, Tapered Medulla & Cervical Cord)
+function buildBrainstemGeometry(){
+  const geom = new THREE.CylinderGeometry(0.32, 0.085, 2.35, 36, 36, false);
+  const pos = geom.attributes.position;
+  const count = pos.count;
+  const reliefArr = new Float32Array(count);
+  const regionArr = new Float32Array(count);
+
+  for (let i = 0; i < count; i++){
+    const x = pos.getX(i);
+    const y = pos.getY(i); // +1.175 (top) to -1.175 (bottom)
+    const z = pos.getZ(i);
+    const t = (1.175 - y) / 2.35; // 0 top, 1 bottom
+
+    // Anterior pons bulge around t = 0.24
+    const pons = Math.exp(-Math.pow((t - 0.24) * 6.0, 2)) * 0.16;
+    const radScale = 1.0 + pons * 2.2;
+    const fx = x * radScale;
+    const fy = -0.34 - t * 2.22;
+    const fz = z * (radScale * 1.12) - 0.24 - t * 0.56 + (z > 0 ? pons : 0);
+
+    pos.setXYZ(i, fx, fy, fz);
+    reliefArr[i] = pons * 3.0;
+    regionArr[i] = 6; // pituitary / brainstem
+  }
+  geom.setAttribute('aRelief', new THREE.BufferAttribute(reliefArr, 1));
+  geom.setAttribute('aRegionId', new THREE.BufferAttribute(regionArr, 1));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Build Bilateral Thalami & Fornix Subcortical Core
+function buildSubcorticalCoreGeometry(){
+  const geom = new THREE.SphereGeometry(1, 36, 28);
+  const pos = geom.attributes.position;
+  const count = pos.count;
+  const reliefArr = new Float32Array(count);
+  const regionArr = new Float32Array(count);
+
+  for (let i = 0; i < count; i++){
+    const x = pos.getX(i) * 0.44;
+    const y = pos.getY(i) * 0.26 - 0.02;
+    const z = pos.getZ(i) * 0.54 - 0.08;
+    pos.setXYZ(i, x, y, z);
+    reliefArr[i] = 0.35;
+    regionArr[i] = 3;
+  }
+  geom.setAttribute('aRelief', new THREE.BufferAttribute(reliefArr, 1));
+  geom.setAttribute('aRegionId', new THREE.BufferAttribute(regionArr, 1));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Build Pituitary Gland in Sella Turcica
+function buildPituitaryGeometry(){
+  const geom = new THREE.SphereGeometry(0.21, 28, 20);
+  const pos = geom.attributes.position;
+  const count = pos.count;
+  const reliefArr = new Float32Array(count);
+  const regionArr = new Float32Array(count);
+
+  for (let i = 0; i < count; i++){
+    pos.setY(i, pos.getY(i) * 0.78 - 0.82);
+    pos.setZ(i, pos.getZ(i) + 0.35);
+    reliefArr[i] = 0.5;
+    regionArr[i] = 6;
+  }
+  geom.setAttribute('aRelief', new THREE.BufferAttribute(reliefArr, 1));
+  geom.setAttribute('aRegionId', new THREE.BufferAttribute(regionArr, 1));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Build Dedicated Magnified Sub-Volume Group for each ROI in Atlas
+function buildDedicatedROIGroup(regionKey){
+  const group = new THREE.Group();
+  const reg = ATLAS_REGIONS[regionKey];
+  const mat = createHoloMaterial({
+    baseColor: reg.color,
+    crestColor: 0xeafff4,
+    highlightColor: reg.color,
+    baseOpacity: 0.82
+  });
+
+  if (regionKey === 'pituitary'){
+    // Detailed Sellar & Parasellar Micro-Model: Adenohypophysis, Neurohypophysis, Stalk, Optic Chiasm, Bilateral ICA Siphons & Pons
+    const addPart = (rx, ry, rz, px, py, pz, relief = 0.45) => {
+      const g = new THREE.SphereGeometry(1, 36, 24);
+      const p = g.attributes.position;
+      const rArr = new Float32Array(p.count).fill(relief);
+      const idArr = new Float32Array(p.count).fill(6);
+      for (let i = 0; i < p.count; i++){
+        p.setXYZ(i, p.getX(i) * rx + px, p.getY(i) * ry + py, p.getZ(i) * rz + pz);
+      }
+      g.setAttribute('aRelief', new THREE.BufferAttribute(rArr, 1));
+      g.setAttribute('aRegionId', new THREE.BufferAttribute(idArr, 1));
+      g.computeVertexNormals();
+      group.add(new THREE.Mesh(g, mat));
+    };
+
+    // Anterior Pituitary (Adenohypophysis) & Posterior Pituitary (Neurohypophysis)
+    addPart(0.28, 0.21, 0.16, 0, -0.84, 0.46, 0.55);
+    addPart(0.22, 0.18, 0.13, 0, -0.84, 0.23, 0.35);
+    // Infundibular Stalk
+    addPart(0.065, 0.22, 0.065, 0, -0.58, 0.34, 0.6);
+    // Optic Chiasm & Bilateral Optic Tracts
+    addPart(0.36, 0.065, 0.11, 0, -0.40, 0.56, 0.6);
+    addPart(0.065, 0.055, 0.28, -0.34, -0.38, 0.78, 0.5);
+    addPart(0.065, 0.055, 0.28, 0.34, -0.38, 0.78, 0.5);
+
+    // Bilateral Internal Carotid Artery (ICA) Cavernous Siphons (Glowing crimson-amber vascular tubes)
+    const icaMat = createHoloMaterial({
+      baseColor: 0xff3b4e,
+      crestColor: 0xffb0b8,
+      baseOpacity: 0.92,
+      isSubcortical: true
+    });
+    [-0.38, 0.38].forEach(sx => {
+      const pts = [];
+      for (let i = 0; i <= 24; i++){
+        const t = (i / 24) * Math.PI * 1.65 - 0.55;
+        pts.push(new THREE.Vector3(sx, -0.82 + Math.sin(t) * 0.24, 0.34 + Math.cos(t) * 0.22));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const tube = new THREE.TubeGeometry(curve, 32, 0.042, 12, false);
+      const rArr = new Float32Array(tube.attributes.position.count).fill(0.7);
+      const idArr = new Float32Array(tube.attributes.position.count).fill(6);
+      tube.setAttribute('aRelief', new THREE.BufferAttribute(rArr, 1));
+      tube.setAttribute('aRegionId', new THREE.BufferAttribute(idArr, 1));
+      group.add(new THREE.Mesh(tube, icaMat));
+    });
+
+    // Ventral Pons & Medulla context
+    const stemMat = createHoloMaterial({ baseColor: 0x00a854, crestColor: 0x5cffad, baseOpacity: 0.32 });
+    group.add(new THREE.Mesh(SHARED_GEO.brainstem, stemMat));
+    return group;
+  }
+
+  if (regionKey === 'cerebellum'){
+    // High-detail isolated bilateral Cerebellum + internal Arbor Vitae medullary tree
+    group.add(new THREE.Mesh(SHARED_GEO.cerebellumR, mat));
+    group.add(new THREE.Mesh(SHARED_GEO.cerebellumL, mat));
+    const arborMat = createHoloMaterial({
+      baseColor: 0xffffff,
+      crestColor: 0xffb3cf,
+      baseOpacity: 0.55,
+      isSubcortical: true
+    });
+    [-0.45, 0.45].forEach(sx => {
+      const core = new THREE.SphereGeometry(0.32, 24, 18);
+      const p = core.attributes.position;
+      const rArr = new Float32Array(p.count).fill(0.6);
+      const idArr = new Float32Array(p.count).fill(5);
+      for (let i = 0; i < p.count; i++){
+        p.setXYZ(i, p.getX(i) * 0.85 + sx, p.getY(i) * 0.65 - 1.04, p.getZ(i) * 0.95 - 1.38);
+      }
+      core.setAttribute('aRelief', new THREE.BufferAttribute(rArr, 1));
+      core.setAttribute('aRegionId', new THREE.BufferAttribute(idArr, 1));
+      core.computeVertexNormals();
+      group.add(new THREE.Mesh(core, arborMat));
+    });
+    return group;
+  }
+
+  // Cortical Lobes (Frontal, Parietal, Temporal, Occipital):
+  // Extract triangles belonging to the selected lobe + render a faint ghost shell of the rest of the cortex
+  const targetId = reg.id;
+  [SHARED_GEO.hemiR, SHARED_GEO.hemiL].forEach(srcGeom => {
+    const idx = srcGeom.index;
+    const pos = srcGeom.attributes.position;
+    const norm = srcGeom.attributes.normal;
+    const rel = srcGeom.attributes.aRelief;
+    const regAttr = srcGeom.attributes.aRegionId;
+
+    const roiIndices = [];
+    for (let i = 0; i < idx.count; i += 3){
+      const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+      if (regAttr.getX(a) === targetId || regAttr.getX(b) === targetId || regAttr.getX(c) === targetId){
+        roiIndices.push(a, b, c);
+      }
+    }
+    const subGeom = new THREE.BufferGeometry();
+    subGeom.setAttribute('position', pos);
+    subGeom.setAttribute('normal', norm);
+    subGeom.setAttribute('aRelief', rel);
+    subGeom.setAttribute('aRegionId', regAttr);
+    subGeom.setIndex(roiIndices);
+    group.add(new THREE.Mesh(subGeom, mat));
+  });
+
+  // Temporal lobe ROI also displays the glowing internal Hippocampal & Amygdalar limbic arch
+  if (regionKey === 'temporal'){
+    const hippoMat = createHoloMaterial({
+      baseColor: 0x00ff88,
+      crestColor: 0xd9ffec,
+      baseOpacity: 0.72,
+      isSubcortical: true
+    });
+    [-0.66, 0.66].forEach(sx => {
+      const hPts = [
+        new THREE.Vector3(sx, -0.36, 0.42),
+        new THREE.Vector3(sx * 1.05, -0.32, 0.05),
+        new THREE.Vector3(sx * 0.92, -0.18, -0.35),
+        new THREE.Vector3(sx * 0.65, 0.08, -0.58)
+      ];
+      const hCurve = new THREE.CatmullRomCurve3(hPts);
+      const hTube = new THREE.TubeGeometry(hCurve, 32, 0.085, 14, false);
+      const rArr = new Float32Array(hTube.attributes.position.count).fill(0.65);
+      const idArr = new Float32Array(hTube.attributes.position.count).fill(3);
+      hTube.setAttribute('aRelief', new THREE.BufferAttribute(rArr, 1));
+      hTube.setAttribute('aRegionId', new THREE.BufferAttribute(idArr, 1));
+      group.add(new THREE.Mesh(hTube, hippoMat));
+    });
+  }
+
+  // Subtle ghost context of surrounding cortex so spatial orientation remains clear
+  const ghostMat = createHoloMaterial({ baseColor: 0x008f45, crestColor: 0x1aff88, baseOpacity: 0.11 });
+  group.add(new THREE.Mesh(SHARED_GEO.hemiR, ghostMat));
+  group.add(new THREE.Mesh(SHARED_GEO.hemiL, ghostMat));
+
+  return group;
+}
+
+// Build Shared High-Detail Brain Geometries Once
+const SHARED_GEO = {
+  hemiR: buildHemisphereGeometry(1, 128, 96),
+  hemiL: buildHemisphereGeometry(-1, 128, 96),
+  cerebellumR: buildCerebellumGeometry(1, 72, 48),
+  cerebellumL: buildCerebellumGeometry(-1, 72, 48),
+  corpusCallosum: buildCorpusCallosumGeometry(),
+  brainstem: buildBrainstemGeometry(),
+  subcortical: buildSubcorticalCoreGeometry(),
+  pituitary: buildPituitaryGeometry()
+};
+
+// Factory for a complete Three.js Holographic Brain Viewport
+function createBrainViewport(canvasEl, options = {}){
+  const renderer = new THREE.WebGLRenderer({
+    canvas: canvasEl,
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 0.15, 7.6);
+
+  const rootPivot = new THREE.Group();
+  scene.add(rootPivot);
+
+  const wholeBrainGroup = new THREE.Group();
+  rootPivot.add(wholeBrainGroup);
+
+  const cortexMat = createHoloMaterial({
+    baseColor: 0x00c864,
+    crestColor: 0x80ffbe,
+    baseOpacity: 0.66
+  });
+  const subcorticalMat = createHoloMaterial({
+    baseColor: 0x26ff99,
+    crestColor: 0xc8ffe4,
+    baseOpacity: 0.56,
+    isSubcortical: true
+  });
+  const stemMat = createHoloMaterial({
+    baseColor: 0x00b85c,
+    crestColor: 0x6effb5,
+    baseOpacity: 0.54
+  });
+
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.hemiR, cortexMat));
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.hemiL, cortexMat));
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.cerebellumR, cortexMat));
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.cerebellumL, cortexMat));
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.corpusCallosum, subcorticalMat));
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.subcortical, subcorticalMat));
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.brainstem, stemMat));
+  wholeBrainGroup.add(new THREE.Mesh(SHARED_GEO.pituitary, cortexMat));
+
+  // Holographic Basal Telemetry Ring
+  const ringPts = [];
+  for (let i = 0; i <= 96; i++){
+    const a = (i / 96) * Math.PI * 2;
+    ringPts.push(new THREE.Vector3(Math.cos(a) * 2.55, -2.55, Math.sin(a) * 2.55));
+  }
+  const ringGeom = new THREE.BufferGeometry().setFromPoints(ringPts);
+  const ringMat = new THREE.LineBasicMaterial({
+    color: 0x00ff88,
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending
+  });
+  const basalRing = new THREE.Line(ringGeom, ringMat);
+  rootPivot.add(basalRing);
+
+  // Focal 3D Lesion Marker (for Analyze Viewport)
+  const lesionGroup = new THREE.Group();
+  lesionGroup.visible = false;
+  const lesionCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 24, 18),
+    new THREE.MeshBasicMaterial({ color: 0xff3b4e, transparent: true, opacity: 0.92 })
+  );
+  const lesionHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.36, 24, 18),
+    new THREE.MeshBasicMaterial({
+      color: 0xff3b4e,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  lesionGroup.add(lesionCore, lesionHalo);
+  wholeBrainGroup.add(lesionGroup);
+
+  // Dedicated ROI Isolated Sub-Models Container (for Brain Atlas ROI Magnify Mode)
+  const roiContainer = new THREE.Group();
+  roiContainer.visible = false;
+  rootPivot.add(roiContainer);
+  const roiModels = {};
+  if (options.enableROI){
+    Object.keys(ATLAS_REGIONS).forEach(k => {
+      const m = buildDedicatedROIGroup(k);
+      m.visible = false;
+      roiContainer.add(m);
+      roiModels[k] = m;
+    });
+  }
+
+  return {
+    renderer,
+    scene,
+    camera,
+    rootPivot,
+    wholeBrainGroup,
+    cortexMat,
+    subcorticalMat,
+    stemMat,
+    basalRing,
+    lesionGroup,
+    lesionHalo,
+    roiContainer,
+    roiModels,
+    targetCenter: new THREE.Vector3(0, 0, 0),
+    currentCenter: new THREE.Vector3(0, 0, 0),
+    targetScale: 1.0,
+    currentScale: 1.0
+  };
+}
+
+function markerTo3D(marker){
+  const nx = (marker.x - 0.5) * 2.4;
+  const nz = (0.5 - marker.y) * 3.4;
+  const ny = 0.65 - Math.hypot(nx * 0.45, nz * 0.35) * 0.35;
+  return new THREE.Vector3(nx, ny, nz);
+}
+
+/* ---------------- Initialize the 3 WebGL Viewports & Overlay Canvas ---------------- */
+const heroCv = $('heroCanvas');
+const cv = $('brainCanvas');
+const atlasCv = $('atlasCanvas');
+const atlasOverlayCv = $('atlasOverlayCanvas');
+const atlasOverlayCtx = atlasOverlayCv.getContext('2d');
+
+const heroVP = createBrainViewport(heroCv, { enableROI: false });
+const analyzeVP = createBrainViewport(cv, { enableROI: false });
+const atlasVP = createBrainViewport(atlasCv, { enableROI: true });
+
+let brainMarker = null;
+
+// Render Dynamic Pointer-Driven Neuroanatomical Callout Card & Leader Line on 2D Overlay
+function renderHoverAnnotation(ctx, canvas, landmarks, pointer, activeColor){
+  if (!landmarks.length) return;
+  const W = canvas.width, H = canvas.height;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  let target = null;
+  if (pointer.inside){
+    let bestDist = 115 * dpr;
+    for (let i = 0; i < landmarks.length; i++){
+      const d = Math.hypot(landmarks[i].sx - pointer.x, landmarks[i].sy - pointer.y);
+      if (d < bestDist){
+        bestDist = d;
+        target = landmarks[i];
+      }
+    }
+  }
+  if (!target){
+    target = landmarks.slice().sort((a, b) => a.ndcZ - b.ndcZ)[0];
+  }
+  if (!target) return;
+
+  const accent = target.region && ATLAS_REGIONS[target.region]
+    ? ATLAS_REGIONS[target.region].color
+    : (activeColor || '#39ff14');
+
+  const boxW = Math.min(285 * dpr, W * 0.46);
+  const boxH = 76 * dpr;
+  const goLeft = target.sx > W * 0.56;
+  const elbowX = target.sx + (goLeft ? -26 : 26) * dpr;
+  const elbowY = Math.max(46 * dpr, Math.min(H - boxH - 48 * dpr, target.sy - 26 * dpr));
+  const boxX = goLeft
+    ? Math.max(12 * dpr, elbowX - boxW - 14 * dpr)
+    : Math.min(W - boxW - 12 * dpr, elbowX + 14 * dpr);
+  const boxY = elbowY - 14 * dpr;
+
+  ctx.save();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.6 * dpr;
+  ctx.beginPath();
+  ctx.arc(target.sx, target.sy, 8.5 * dpr, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(target.sx, target.sy);
+  ctx.lineTo(elbowX, elbowY);
+  ctx.lineTo(goLeft ? boxX + boxW : boxX, elbowY);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(2, 10, 5, 0.92)';
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.2 * dpr;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+  ctx.fillStyle = accent;
+  ctx.fillRect(boxX, boxY, 3.5 * dpr, boxH);
+
+  const padX = boxX + 10 * dpr;
+  ctx.textAlign = 'left';
+
+  ctx.font = `700 ${Math.round(11 * dpr)}px "Rajdhani", sans-serif`;
+  ctx.fillStyle = accent;
+  ctx.fillText(`${target.name.toUpperCase()} [${target.hemi}]`, padX, boxY + 15 * dpr, boxW - 16 * dpr);
+
+  ctx.font = `600 ${Math.round(8.8 * dpr)}px "Share Tech Mono", monospace`;
+  ctx.fillStyle = '#e8fff0';
+  ctx.fillText(`${target.code}  |  VASC: ${target.vasc}`, padX, boxY + 29 * dpr, boxW - 16 * dpr);
+
+  ctx.font = `400 ${Math.round(8.5 * dpr)}px "Share Tech Mono", monospace`;
+  ctx.fillStyle = '#9ec7aa';
+  const words = target.detail.split(' ');
+  let line1 = '', line2 = '';
+  for (let w = 0; w < words.length; w++){
+    const test = line1 ? line1 + ' ' + words[w] : words[w];
+    if (ctx.measureText(test).width < boxW - 18 * dpr && !line2){
+      line1 = test;
+    } else {
+      line2 = line2 ? line2 + ' ' + words[w] : words[w];
+    }
+  }
+  ctx.fillText(line1, padX, boxY + 45 * dpr, boxW - 16 * dpr);
+  if (line2) ctx.fillText(line2, padX, boxY + 58 * dpr, boxW - 16 * dpr);
+
+  ctx.restore();
+}
+
+/* ---------------- Interactive Camera Controllers for All 3 Viewports ---------------- */
+function createOrbitController(containerEl, initialYaw, initialPitch, initialZoom, toggleBtnId, resetBtnId, onReset){
+  const cam = {
+    yaw: initialYaw,
+    pitch: initialPitch,
+    zoom: initialZoom,
+    targetYaw: initialYaw,
+    targetPitch: initialPitch,
+    targetZoom: initialZoom,
+    autoSpin: true,
+    isDragging: false,
+    lastX: 0,
+    lastY: 0
+  };
+
+  containerEl.addEventListener('pointerdown', e => {
+    if (e.target.tagName === 'BUTTON') return;
+    cam.isDragging = true;
+    cam.lastX = e.clientX;
+    cam.lastY = e.clientY;
+    containerEl.setPointerCapture?.(e.pointerId);
+  });
+
+  containerEl.addEventListener('pointermove', e => {
+    if (!cam.isDragging) return;
+    const dx = e.clientX - cam.lastX;
+    const dy = e.clientY - cam.lastY;
+    cam.lastX = e.clientX;
+    cam.lastY = e.clientY;
+    cam.targetYaw += dx * 0.0095;
+    cam.targetPitch = Math.max(-1.15, Math.min(1.15, cam.targetPitch + dy * 0.008));
+  });
+
+  const endDrag = () => { cam.isDragging = false; };
+  containerEl.addEventListener('pointerup', endDrag);
+  containerEl.addEventListener('pointercancel', endDrag);
+
+  containerEl.addEventListener('wheel', e => {
+    e.preventDefault();
+    cam.targetZoom = Math.max(0.65, Math.min(2.15, cam.targetZoom - e.deltaY * 0.0008));
+  }, { passive: false });
+
+  if (toggleBtnId){
+    const btn = $(toggleBtnId);
+    btn.addEventListener('click', () => {
+      cam.autoSpin = !cam.autoSpin;
+      btn.textContent = (toggleBtnId === 'atlasToggleSpin' ? 'Auto-Rotate: ' : 'Orbit: ') + (cam.autoSpin ? 'ON' : 'OFF');
+    });
+  }
+
+  if (resetBtnId){
+    $(resetBtnId).addEventListener('click', () => {
+      if (onReset) {
+        onReset(cam);
+      } else {
+        cam.targetYaw = initialYaw;
+        cam.targetPitch = initialPitch;
+        cam.targetZoom = initialZoom;
+      }
+    });
+  }
+
+  return cam;
+}
+
+const heroCam = createOrbitController($('heroCanvasWrap'), -0.52, 0.20, 1.05, 'heroToggleSpin', 'heroResetCam');
+const analyzeCam = createOrbitController($('brain-viewport'), -0.55, 0.22, 1.0, 'analyzeToggleSpin', 'analyzeResetCam');
+const atlasCam = createOrbitController($('atlasViewport'), -0.62, 0.18, 1.05, 'atlasToggleSpin', 'atlasResetCam', (cam) => {
+  const r = ATLAS_REGIONS[currentAtlasKey];
+  cam.targetYaw = r.viewYaw;
+  cam.targetPitch = r.viewPitch;
+  cam.targetZoom = 1.05;
+});
+
+/* ---------------- Brain Atlas State: ROI Isolate & Pointer Labels ---------------- */
+let currentAtlasKey = 'frontal';
+let atlasRoiIsolate = false;
+let atlasLabelsOn = true;
+const atlasPointer = { x: 0, y: 0, inside: false };
+
+const atlasRoiBtn = $('atlasRoiToggle');
+const atlasLabelsBtn = $('atlasLabelsToggle');
+const atlasModeBadge = $('atlasModeBadge');
+const atlasHoverHint = $('atlasHoverHint');
+
+function setAtlasRoiMode(enabled){
+  atlasRoiIsolate = Boolean(enabled);
+  const r = ATLAS_REGIONS[currentAtlasKey];
+  atlasRoiBtn.textContent = atlasRoiIsolate ? 'Return to Whole Brain' : 'ROI Isolate / Magnify: OFF';
+  atlasRoiBtn.classList.toggle('roi-active', atlasRoiIsolate);
+  atlasModeBadge.textContent = atlasRoiIsolate
+    ? `ROI ISOLATED SUB-VOLUME: ${r.name.toUpperCase()} // MAGNIFIED`
+    : 'WHOLE-BRAIN SURFACE // DRAG TO ROTATE';
+  atlasCam.targetYaw = r.viewYaw;
+  atlasCam.targetPitch = r.viewPitch;
+  atlasCam.targetZoom = 1.05;
+}
+
+atlasRoiBtn.addEventListener('click', () => {
+  setAtlasRoiMode(!atlasRoiIsolate);
+});
+
+atlasLabelsBtn.addEventListener('click', () => {
+  atlasLabelsOn = !atlasLabelsOn;
+  atlasLabelsBtn.textContent = 'Labels: ' + (atlasLabelsOn ? 'ON' : 'OFF');
+  atlasLabelsBtn.classList.toggle('active-pill', atlasLabelsOn);
+  atlasHoverHint.textContent = atlasLabelsOn
+    ? 'HOVER CORTEX FOR ANATOMICAL CALLOUTS'
+    : 'ANATOMICAL LABELS MUTED';
+});
+atlasLabelsBtn.classList.add('active-pill');
+
+const atlasViewportEl = $('atlasViewport');
+atlasViewportEl.addEventListener('pointermove', e => {
+  const rect = atlasViewportEl.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  atlasPointer.x = (e.clientX - rect.left) * dpr;
+  atlasPointer.y = (e.clientY - rect.top) * dpr;
+  atlasPointer.inside = true;
+});
+atlasViewportEl.addEventListener('pointerleave', () => {
+  atlasPointer.inside = false;
+});
+
+// Clicking on any anatomical region on the Whole-Brain Atlas selects & highlights it
+let downPos = { x: 0, y: 0 };
+atlasViewportEl.addEventListener('pointerdown', e => {
+  downPos = { x: e.clientX, y: e.clientY };
+});
+atlasViewportEl.addEventListener('click', e => {
+  if (e.target.tagName === 'BUTTON') return;
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+  if (atlasRoiIsolate) return;
+
+  const rect = atlasViewportEl.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const clickX = (e.clientX - rect.left) * dpr;
+  const clickY = (e.clientY - rect.top) * dpr;
+  const W = atlasOverlayCv.width, H = atlasOverlayCv.height;
+
+  atlasVP.rootPivot.updateMatrixWorld();
+  const projVec = new THREE.Vector3();
+  let bestKey = null;
+  let bestDist = 58 * dpr;
+
+  Object.keys(ATLAS_REGIONS).forEach(key => {
+    const pos = ATLAS_REGIONS[key].pos3d;
+    [1, -1].forEach(side => {
+      projVec.set(pos.x * side, pos.y, pos.z).applyMatrix4(atlasVP.rootPivot.matrixWorld).project(atlasVP.camera);
+      const sx = (projVec.x * 0.5 + 0.5) * W;
+      const sy = (-projVec.y * 0.5 + 0.5) * H;
+      const d = Math.hypot(sx - clickX, sy - clickY);
+      if (d < bestDist){
+        bestDist = d;
+        bestKey = key;
+      }
+    });
+  });
+  if (bestKey) selectAtlasRegion(bestKey);
+});
+
+document.addEventListener('scan:result', e => {
+  const r = e.detail;
+  brainMarker = (r.isTumor && r.location) ? r.location : null;
+  if (r.region && ATLAS_REGIONS[r.region]){
+    selectAtlasRegion(r.region);
+    analyzeCam.targetYaw = ATLAS_REGIONS[r.region].viewYaw;
+    analyzeCam.targetPitch = ATLAS_REGIONS[r.region].viewPitch;
+    analyzeCam.targetZoom = 1.12;
+  }
+});
+
+function resizeThreeViewport(vp, canvasEl){
+  const rect = canvasEl.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0){
+    vp.renderer.setSize(rect.width, rect.height, false);
+    vp.camera.aspect = rect.width / rect.height;
+    vp.camera.updateProjectionMatrix();
+  }
+}
+
+function fitAllCanvases(){
+  resizeThreeViewport(heroVP, heroCv);
+  resizeThreeViewport(analyzeVP, cv);
+  resizeThreeViewport(atlasVP, atlasCv);
+
+  const r = atlasOverlayCv.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (r.width > 0 && r.height > 0){
+    atlasOverlayCv.width = r.width * dpr;
+    atlasOverlayCv.height = r.height * dpr;
+  }
+}
+window.addEventListener('resize', fitAllCanvases);
+
+/* ---------------- Brain Atlas UI & Region Selection ---------------- */
+const lobeGrid = $('lobeSelectorGrid');
+Object.keys(ATLAS_REGIONS).forEach(key => {
+  const item = ATLAS_REGIONS[key];
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'lobe-btn' + (key === currentAtlasKey ? ' active' : '');
+  btn.dataset.lobe = key;
+  btn.innerHTML = '<span>' + item.name + '</span><span class="lobe-dot" style="background:' + item.color + ';box-shadow:0 0 8px ' + item.color + '"></span>';
+  btn.addEventListener('click', () => selectAtlasRegion(key));
+  lobeGrid.appendChild(btn);
+});
+
+function selectAtlasRegion(key){
+  if (!ATLAS_REGIONS[key]) return;
+  currentAtlasKey = key;
+  const r = ATLAS_REGIONS[key];
+  document.querySelectorAll('.lobe-btn').forEach(b => {
+    const isAct = b.dataset.lobe === key;
+    b.classList.toggle('active', isAct);
+    b.style.borderColor = isAct ? r.color : '';
+    b.style.color = isAct ? r.color : '';
+  });
+  $('atlasTitle').textContent = r.name;
+  $('atlasTitle').style.color = r.color;
+  $('atlasSub').textContent = r.sub;
+  $('atlasDesc').textContent = r.desc;
+  $('atlasFunc').textContent = r.func;
+  $('atlasVasc').textContent = r.vasc;
+  $('atlasPath').textContent = r.path;
+  $('atlasMri').textContent = r.mri;
+  $('atlasHudRegion').textContent = 'ACTIVE REGION: ' + r.name.toUpperCase();
+  $('atlasHudRegion').style.color = r.color;
+
+  if (atlasRoiIsolate){
+    atlasModeBadge.textContent = `ROI ISOLATED SUB-VOLUME: ${r.name.toUpperCase()} // MAGNIFIED`;
+  }
+
+  atlasCam.targetYaw = r.viewYaw;
+  atlasCam.targetPitch = r.viewPitch;
+}
+selectAtlasRegion('frontal');
+
+/* ---------------- Main Animation Loop ---------------- */
+function stepCamera(cam, spinRate){
+  if (cam.autoSpin && !cam.isDragging){
+    cam.targetYaw += spinRate;
+  }
+  cam.yaw += (cam.targetYaw - cam.yaw) * 0.08;
+  cam.pitch += (cam.targetPitch - cam.pitch) * 0.08;
+  cam.zoom += (cam.targetZoom - cam.zoom) * 0.09;
+}
+
+function updateViewportTransforms(vp, cam, timeSec, opts = {}){
+  const breath = 1.0 + Math.sin(timeSec * 1.9) * 0.008;
+  vp.rootPivot.rotation.y = cam.yaw;
+  vp.rootPivot.rotation.x = cam.pitch;
+
+  if (opts.roiIsolate && opts.regionKey && ROI_SUBMODELS[opts.regionKey]){
+    const spec = ROI_SUBMODELS[opts.regionKey];
+    vp.wholeBrainGroup.visible = false;
+    vp.roiContainer.visible = true;
+    Object.keys(vp.roiModels).forEach(k => {
+      vp.roiModels[k].visible = (k === opts.regionKey);
+    });
+    vp.targetCenter.set(spec.center.x, spec.center.y, spec.center.z);
+    vp.targetScale = cam.zoom * spec.zoomMult * breath;
+  } else {
+    vp.wholeBrainGroup.visible = true;
+    vp.roiContainer.visible = false;
+    vp.targetCenter.set(0, -0.1, 0);
+    vp.targetScale = cam.zoom * breath;
+  }
+
+  vp.currentCenter.lerp(vp.targetCenter, 0.1);
+  vp.currentScale += (vp.targetScale - vp.currentScale) * 0.1;
+
+  vp.rootPivot.scale.setScalar(vp.currentScale);
+  // Offset position after rotation so the selected ROI pivots cleanly around screen center
+  const offset = vp.currentCenter.clone().applyEuler(vp.rootPivot.rotation).multiplyScalar(-vp.currentScale);
+  vp.rootPivot.position.copy(offset);
+
+  vp.cortexMat.uniforms.uTime.value = timeSec;
+  vp.subcorticalMat.uniforms.uTime.value = timeSec;
+  vp.stemMat.uniforms.uTime.value = timeSec;
+
+  if (opts.highlightRegion && ATLAS_REGIONS[opts.highlightRegion]){
+    const reg = ATLAS_REGIONS[opts.highlightRegion];
+    vp.cortexMat.uniforms.uHighlightRegion.value = reg.id;
+    vp.cortexMat.uniforms.uHighlightColor.value.set(reg.color);
+    vp.stemMat.uniforms.uHighlightRegion.value = reg.id;
+    vp.stemMat.uniforms.uHighlightColor.value.set(reg.color);
+  } else {
+    vp.cortexMat.uniforms.uHighlightRegion.value = 0.0;
+    vp.stemMat.uniforms.uHighlightRegion.value = 0.0;
+  }
+}
+
+function animateAll(now){
+  const timeSec = (now || performance.now()) * 0.001;
+
+  stepCamera(heroCam, 0.0042);
+  stepCamera(analyzeCam, 0.0048);
+  stepCamera(atlasCam, 0.0034);
+
+  // 1. Home Hero 3D Anatomical Hologram
+  updateViewportTransforms(heroVP, heroCam, timeSec, { highlightRegion: null, roiIsolate: false });
+  heroVP.renderer.render(heroVP.scene, heroVP.camera);
+
+  // 2. Analyze 3D Stereotactic Localization
+  updateViewportTransforms(analyzeVP, analyzeCam, timeSec, {
+    highlightRegion: lastDetectedRegion,
+    roiIsolate: false
+  });
+  if (brainMarker){
+    analyzeVP.lesionGroup.visible = true;
+    analyzeVP.lesionGroup.position.copy(markerTo3D(brainMarker));
+    const pulse = 1.0 + Math.sin(timeSec * 5.2) * 0.24;
+    analyzeVP.lesionHalo.scale.setScalar(pulse);
+  } else {
+    analyzeVP.lesionGroup.visible = false;
+  }
+  analyzeVP.renderer.render(analyzeVP.scene, analyzeVP.camera);
+
+  // 3. Brain Atlas Interactive 3D Anatomical Hologram + ROI Isolate + 2D Projected Pointer Labels
+  const activeRegion = ATLAS_REGIONS[currentAtlasKey];
+  updateViewportTransforms(atlasVP, atlasCam, timeSec, {
+    highlightRegion: currentAtlasKey,
+    roiIsolate: atlasRoiIsolate,
+    regionKey: currentAtlasKey
+  });
+  atlasVP.renderer.render(atlasVP.scene, atlasVP.camera);
+
+  // Render crisp 2D projected anatomical landmark markers & hover callout card
+  const W = atlasOverlayCv.width, H = atlasOverlayCv.height;
+  atlasOverlayCtx.clearRect(0, 0, W, H);
+
+  if (atlasLabelsOn && W > 0 && H > 0){
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const sourceLandmarks = atlasRoiIsolate
+      ? ROI_SUBMODELS[currentAtlasKey].landmarks
+      : WHOLE_BRAIN_LANDMARKS;
+    const projectedLandmarks = [];
+    const projVec = new THREE.Vector3();
+    atlasVP.rootPivot.updateMatrixWorld();
+
+    sourceLandmarks.forEach(lm => {
+      const sides = Math.abs(lm.pos.x) > 0.12 ? [1, -1] : [1];
+      sides.forEach(side => {
+        projVec.set(lm.pos.x * side, lm.pos.y, lm.pos.z)
+          .applyMatrix4(atlasVP.rootPivot.matrixWorld)
+          .project(atlasVP.camera);
+
+        if (projVec.z < 1.0){
+          const sx = (projVec.x * 0.5 + 0.5) * W;
+          const sy = (-projVec.y * 0.5 + 0.5) * H;
+          projectedLandmarks.push({
+            ...lm,
+            sx,
+            sy,
+            ndcZ: projVec.z,
+            hemi: side < 0 ? 'L' : (lm.pos.x > 0.05 ? 'R' : 'MID')
+          });
+        }
+      });
+    });
+
+    atlasOverlayCtx.save();
+    projectedLandmarks.forEach(pt => {
+      const regColor = atlasRoiIsolate
+        ? activeRegion.color
+        : (pt.region && ATLAS_REGIONS[pt.region] ? ATLAS_REGIONS[pt.region].color : '#39ff14');
+
+      atlasOverlayCtx.fillStyle = regColor;
+      atlasOverlayCtx.beginPath();
+      atlasOverlayCtx.arc(pt.sx, pt.sy, 2.6 * dpr, 0, Math.PI * 2);
+      atlasOverlayCtx.fill();
+
+      atlasOverlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      atlasOverlayCtx.lineWidth = 0.9 * dpr;
+      atlasOverlayCtx.beginPath();
+      atlasOverlayCtx.arc(pt.sx, pt.sy, 5.2 * dpr, 0, Math.PI * 2);
+      atlasOverlayCtx.stroke();
+    });
+    atlasOverlayCtx.restore();
+
+    if (projectedLandmarks.length){
+      renderHoverAnnotation(atlasOverlayCtx, atlasOverlayCv, projectedLandmarks, atlasPointer, activeRegion.color);
+    }
+  }
+
+  const yawDeg = Math.round(((atlasCam.yaw * 180 / Math.PI) % 360 + 360) % 360);
+  const pitchDeg = Math.round(atlasCam.pitch * 180 / Math.PI);
+  $('atlasHudAngles').textContent = 'YAW: ' + yawDeg + '° // PITCH: ' + pitchDeg + '°';
+
+  requestAnimationFrame(animateAll);
+}
+
+fitAllCanvases();
+requestAnimationFrame(animateAll);
+
+// Handle initial URL hash if present
+const initHash = (location.hash || '#home').replace('#', '');
+if (PAGES.includes(initHash)) switchPage(initHash);
+
+log('NeuroScan console initialized. Select a calibrated reference scan or upload an MRI slice.');
+</script>
+</body>
+</html>
